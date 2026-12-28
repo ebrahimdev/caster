@@ -50,10 +50,6 @@ you've built the bundled one with `scripts/build_ffmpeg.sh`.
    bigger and more fragile.
 5. No telemetry, accounts, ads or upsells. Caster stays free with no limits.
 
-All pull requests are reviewed and merged by the maintainer
-([@ebrahimdev](https://github.com/ebrahimdev)). Only the maintainer can change
-`main`.
-
 ## License
 
 By contributing, you agree that your contributions are licensed under the
