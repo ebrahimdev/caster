@@ -3,6 +3,8 @@
 <h1 align="center">Caster</h1>
 <p align="center"><b>Play any video from your Mac on your TV. Free. No limits, no account, no setup.</b></p>
 
+<p align="center"><img src="assets/screenshot.jpg" width="400" alt="Caster window listing recent videos, with Living Room TV ready to cast"></p>
+
 ---
 
 Most "free" casting apps stop after 5 or 20 minutes, want a subscription, or make
@@ -34,8 +36,14 @@ Works with Chromecast (all generations), Google TV and TVs with Chromecast built
 
 ## Download
 
-Get the latest `Caster-x.y.z.dmg` from [Releases](../../releases), open it, and drag
-Caster to Applications.
+Get the latest DMG from [Releases](../../releases): `arm64` for Apple Silicon Macs
+(M1 and newer), `intel` for older ones. Open it and drag Caster to Applications.
+
+**First launch:** Caster isn't signed with an Apple Developer ID yet, so macOS will
+say it can't verify it. Open **System Settings → Privacy & Security**, scroll down,
+and click **Open Anyway** (you only do this once). When asked, allow Caster to find
+devices on your local network and to accept incoming connections: that's how your
+TV fetches the video from your Mac.
 
 ## Run from source
 
