@@ -3,6 +3,11 @@
 <h1 align="center">Caster</h1>
 <p align="center"><b>Play any video from your Mac on your TV. Free. No limits, no account, no setup.</b></p>
 
+<p align="center">
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-0.1.0-arm64.dmg"><b>Download for Apple Silicon</b></a> ·
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-0.1.0-intel.dmg"><b>Download for Intel Mac</b></a>
+</p>
+
 <p align="center"><img src="assets/screenshot.jpg" width="400" alt="Caster window listing recent videos, with Living Room TV ready to cast"></p>
 
 ---
