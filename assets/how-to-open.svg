@@ -1,21 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
-  <rect width="1200" height="760" rx="36" fill="#17181B"/>
-  <g font-family="-apple-system, Helvetica Neue, Helvetica, Arial">
-    <text x="80" y="120" font-size="52" font-weight="800" fill="#ECEDEF">Opening Caster the first time</text>
-    <text x="80" y="180" font-size="30" fill="#A3A6AE">Caster is free and isn’t registered with Apple yet, so macOS asks once.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+  <!-- Square and big on purpose: Finder shows this as a small thumbnail in the DMG window. -->
+  <rect width="1000" height="1000" rx="90" fill="#17181B"/>
+  <g font-family="-apple-system, Helvetica Neue, Helvetica, Arial" font-weight="800">
+    <text x="500" y="190" text-anchor="middle" font-size="96" fill="#ECEDEF">Won’t open?</text>
 
-    <circle cx="112" cy="282" r="32" fill="#4A8BFF"/><text x="112" y="294" text-anchor="middle" font-size="32" font-weight="800" fill="#FFFFFF">1</text>
-    <text x="172" y="276" font-size="34" font-weight="700" fill="#ECEDEF">Drag Caster into Applications, then open it.</text>
-    <text x="172" y="318" font-size="27" fill="#A3A6AE">If macOS says it can’t verify Caster, click Done.</text>
+    <rect x="90" y="270" width="820" height="170" rx="40" fill="#23304A"/>
+    <text x="500" y="378" text-anchor="middle" font-size="82" fill="#8AB4FF">System Settings</text>
 
-    <circle cx="112" cy="422" r="32" fill="#4A8BFF"/><text x="112" y="434" text-anchor="middle" font-size="32" font-weight="800" fill="#FFFFFF">2</text>
-    <text x="172" y="416" font-size="34" font-weight="700" fill="#ECEDEF">Open System Settings → Privacy &amp; Security.</text>
-    <text x="172" y="458" font-size="27" fill="#A3A6AE">Scroll to the bottom, where it says Caster was blocked.</text>
+    <text x="500" y="520" text-anchor="middle" font-size="80" fill="#5C616B">↓</text>
 
-    <circle cx="112" cy="562" r="32" fill="#4A8BFF"/><text x="112" y="574" text-anchor="middle" font-size="32" font-weight="800" fill="#FFFFFF">3</text>
-    <text x="172" y="556" font-size="34" font-weight="700" fill="#ECEDEF">Click Open Anyway and confirm.</text>
-    <text x="172" y="598" font-size="27" fill="#A3A6AE">That’s it: from now on Caster opens normally.</text>
+    <rect x="90" y="560" width="820" height="170" rx="40" fill="#23304A"/>
+    <text x="500" y="668" text-anchor="middle" font-size="74" fill="#8AB4FF">Privacy &amp; Security</text>
 
-    <text x="80" y="700" font-size="24" fill="#8C9099">Free and open source · github.com/ebrahimdev/caster</text>
+    <text x="500" y="810" text-anchor="middle" font-size="80" fill="#5C616B">↓</text>
+
+    <rect x="200" y="840" width="600" height="120" rx="60" fill="#4A8BFF"/>
+    <text x="500" y="922" text-anchor="middle" font-size="66" fill="#FFFFFF">Open Anyway</text>
   </g>
 </svg>
