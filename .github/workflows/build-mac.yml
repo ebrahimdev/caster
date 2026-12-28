@@ -1,4 +1,4 @@
-name: Build one Mac DMG (manual)
+name: Build one Mac zip (manual)
 
 # Run from the Actions tab (or `gh workflow run`) when a release build couldn't
 # get a machine. Pick a different runner pool if one is busy.
@@ -14,7 +14,7 @@ on:
         options: [macos-26, macos-15, macos-15-intel]
         default: macos-26
       label:
-        description: Name used in the DMG file name
+        description: Label for the artifact name
         default: arm64
 
 jobs:
@@ -42,16 +42,14 @@ jobs:
           brew install nasm || true
           scripts/build_ffmpeg.sh
 
-      - name: Build app and DMG
+      - name: Build app and zip
         run: |
           python -m venv .venv
           .venv/bin/pip install -r requirements.txt
-          scripts/build_app.sh dmg
-          V=$(.venv/bin/python -c 'import caster; print(caster.__version__)')
-          mv "dist/Caster-$V.dmg" "dist/Caster-${{ inputs.label }}.dmg"
+          scripts/build_app.sh zip
           file dist/Caster.app/Contents/MacOS/Caster
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dmg-${{ inputs.label }}-${{ inputs.runner }}
-          path: dist/*.dmg
+          name: zip-${{ inputs.label }}-${{ inputs.runner }}
+          path: dist/*.zip

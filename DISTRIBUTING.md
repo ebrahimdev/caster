@@ -2,7 +2,7 @@
 
 ## The short version
 
-1. **Build a DMG** for each kind of Mac (Intel and Apple Silicon). The GitHub
+1. **Build a zip** for each kind of Mac (Intel and Apple Silicon). The GitHub
    Action in `.github/workflows/release.yml` does this for you when you push a tag
    like `v0.1.0`.
 2. **Sign and notarize it** with an Apple Developer ID ($99/year). Without this,
@@ -20,14 +20,14 @@
 | Intel | GitHub runner `macos-15-intel`, or build locally on an Intel Mac |
 
 Push a version tag and the workflow builds ffmpeg + the app on both, then attaches
-`Caster-<version>-arm64.dmg` and `Caster-<version>-intel.dmg` to a draft release:
+`Caster-arm64.zip` and `Caster-intel.zip` to a draft release:
 
 ```bash
 # bump caster/__init__.py first
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-Locally: `scripts/build_ffmpeg.sh && scripts/build_app.sh dmg`.
+Locally: `scripts/build_ffmpeg.sh && scripts/build_app.sh zip`.
 
 ## 2. Signing and notarization (removes the scary warning)
 
@@ -40,12 +40,12 @@ With it ($99/year Apple Developer Program, as an individual):
 1. Enroll at <https://developer.apple.com/programs/>.
 2. In Xcode → Settings → Accounts, create a **Developer ID Application** certificate.
 3. Create an app-specific password at <https://account.apple.com> (Sign-In and Security).
-4. Build signed: `CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" scripts/build_app.sh dmg`
+4. Build signed: `CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" scripts/build_app.sh zip`
 5. Notarize and staple:
    ```bash
-   xcrun notarytool submit dist/Caster-0.1.0.dmg --apple-id YOU@example.com \
+   xcrun notarytool submit dist/Caster-intel.zip --apple-id YOU@example.com \
      --team-id TEAMID --password APP_SPECIFIC_PASSWORD --wait
-   xcrun stapler staple dist/Caster-0.1.0.dmg
+   xcrun stapler staple dist/Caster.app      # then zip the app again with ditto
    ```
 
 For the GitHub Action, add these repository secrets and it will sign + notarize
@@ -57,7 +57,7 @@ automatically: `MACOS_CERT_P12` (base64 of the exported .p12), `MACOS_CERT_PASSW
 - **GitHub Releases**: free, unlimited bandwidth for release files, and gives you
   download counts.
 - **A one-page site** (GitHub Pages, free): big "Download for Mac" button that
-  picks the right DMG, a 20-second screen recording, and the three-step "how it works".
+  picks the right zip, a 20-second screen recording, and the three-step "how it works".
 - **Auto-updates** (later): [Sparkle](https://sparkle-project.org) is the standard
   free updater for Mac apps outside the App Store.
 

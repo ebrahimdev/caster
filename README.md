@@ -4,8 +4,8 @@
 <p align="center"><b>Play any video from your Mac on your TV. Free. No limits, no account, no setup.</b></p>
 
 <p align="center">
-  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.dmg"><b>Download for Apple Silicon</b></a> ·
-  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.dmg"><b>Download for Intel Mac</b></a>
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.zip"><b>Download for Apple Silicon</b></a> ·
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.zip"><b>Download for Intel Mac</b></a>
 </p>
 
 <p align="center"><img src="assets/screenshot.jpg" width="400" alt="Caster window listing recent videos, with Living Room TV ready to cast"></p>
@@ -43,13 +43,13 @@ Works with Chromecast (all generations), Google TV and TVs with Chromecast built
 
 ## Download
 
-Get the latest DMG from [Releases](../../releases): `arm64` for Apple Silicon Macs
-(M1 and newer), `intel` for older ones. Open it and drag Caster to Applications.
+Get the latest zip from [Releases](../../releases): `arm64` for Apple Silicon Macs
+(M1 and newer), `intel` for older ones. Your browser unzips it to **Caster.app**;
+drag that into your **Applications** folder.
 
 **First launch:** Caster isn't signed with an Apple Developer ID yet, so macOS will
 say it can't verify it. Click **Done**, open **System Settings → Privacy & Security**,
-scroll down, and click **Open Anyway** (you only do this once). The disk image
-includes a "First time? Open me" picture with these steps. When asked, allow Caster to find
+scroll down, and click **Open Anyway** (you only do this once). When asked, allow Caster to find
 devices on your local network and to accept incoming connections: that's how your
 TV fetches the video from your Mac.
 
@@ -64,7 +64,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ```bash
 scripts/build_ffmpeg.sh            # once (~10 min): self-contained LGPL ffmpeg
-scripts/build_app.sh dmg           # → dist/Caster.app and dist/Caster-x.y.z.dmg
+scripts/build_app.sh zip           # → dist/Caster.app and dist/Caster-<arch>.zip
 ```
 
 See [DISTRIBUTING.md](DISTRIBUTING.md) for signing, notarization and releases.

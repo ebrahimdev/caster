@@ -1,9 +1,9 @@
 #!/bin/bash
-# Build dist/Caster.app (and dist/Caster.dmg with "dmg").
+# Build dist/Caster.app (and dist/Caster-<arch>.zip with "zip").
 #
 #   scripts/build_ffmpeg.sh          # once: makes vendor/ffmpeg/bin/{ffmpeg,ffprobe}
 #   scripts/build_app.sh             # app for this Mac's CPU
-#   scripts/build_app.sh dmg         # ...and a drag-to-Applications disk image
+#   scripts/build_app.sh zip         # ...and a zip for downloading (Caster-arm64.zip / Caster-intel.zip)
 #
 # Signing: set CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
 # to sign for distribution (see DISTRIBUTING.md). Without it the app is
@@ -82,12 +82,17 @@ else
 fi
 codesign --verify --deep --strict dist/Caster.app && echo "Signed with: $IDENTITY"
 
-# ---- dmg: a window with the app, an arrow to Applications and first-launch steps
-if [ "${1:-}" = "dmg" ]; then
-  DMG="dist/Caster-$VERSION.dmg"
-  rm -f "$DMG"
-  "$PY" -m dmgbuild -s scripts/dmg_settings.py -D app="$ROOT/dist/Caster.app" "Caster" "$DMG"
-  if [ "$IDENTITY" != "-" ]; then codesign --sign "$IDENTITY" --timestamp "$DMG"; fi
-  echo "Disk image: $DMG"
+# ---- zip: what people download. Unzips straight to Caster.app.
+if [ "${1:-}" = "zip" ]; then
+  case "$(lipo -archs dist/Caster.app/Contents/MacOS/Caster)" in
+    *arm64*x86_64*|*x86_64*arm64*) LABEL=universal ;;
+    *arm64*) LABEL=arm64 ;;
+    *) LABEL=intel ;;
+  esac
+  ZIP="dist/Caster-$LABEL.zip"
+  rm -f "$ZIP"
+  # ditto keeps the code signature and symlinks intact (plain zip can break them)
+  ditto -c -k --sequesterRsrc --keepParent dist/Caster.app "$ZIP"
+  echo "Download file: $ZIP"
 fi
 du -sh dist/Caster.app
