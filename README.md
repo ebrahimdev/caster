@@ -72,6 +72,13 @@ local HTTP server with seeking support, and tells the TV to play it.
 `caster/library.py` scans your folders. The window is `ui/index.html` running in a
 native WebKit view via [pywebview](https://pywebview.flowrl.com).
 
+## Contributing
+
+Bug reports, device reports ("works on my TV") and small focused fixes are very
+welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run it locally and what
+makes a good pull request. All changes are reviewed by the maintainer before
+they reach `main`.
+
 ## License
 
 Caster is MIT licensed. The app bundles [FFmpeg](https://ffmpeg.org), built from
