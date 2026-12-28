@@ -1,0 +1,30 @@
+# Apple Silicon build on Codemagic's free M2 Macs (used when GitHub's are busy).
+# Start it from codemagic.io: Caster → "Caster (Apple Silicon)" → Start new build.
+workflows:
+  caster-arm64:
+    name: Caster (Apple Silicon)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/vendor/ffmpeg
+    scripts:
+      - name: Tools
+        script: |
+          uname -m
+          command -v python3.13 >/dev/null || brew install python@3.13
+          python3.13 --version
+      - name: Build ffmpeg (skipped when cached)
+        script: |
+          if [ ! -x vendor/ffmpeg/bin/ffmpeg ]; then scripts/build_ffmpeg.sh; fi
+          file vendor/ffmpeg/bin/ffmpeg
+      - name: Build app and DMG
+        script: |
+          python3.13 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          scripts/build_app.sh dmg
+          V=$(.venv/bin/python -c 'import caster; print(caster.__version__)')
+          mv "dist/Caster-$V.dmg" "dist/Caster-$V-arm64.dmg"
+          file dist/Caster.app/Contents/MacOS/Caster
+    artifacts:
+      - dist/*.dmg
