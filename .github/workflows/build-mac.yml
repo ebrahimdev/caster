@@ -1,0 +1,57 @@
+name: Build one Mac DMG (manual)
+
+# Run from the Actions tab (or `gh workflow run`) when a release build couldn't
+# get a machine. Pick a different runner pool if one is busy.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or branch to build
+        default: v0.1.0
+      runner:
+        description: GitHub Mac machine pool
+        type: choice
+        options: [macos-14, macos-26, macos-15, macos-15-intel]
+        default: macos-14
+      label:
+        description: Name used in the DMG file name
+        default: arm64
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache ffmpeg build
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: vendor/ffmpeg
+          key: ffmpeg-${{ inputs.label }}-${{ hashFiles('scripts/build_ffmpeg.sh') }}
+
+      - name: Build ffmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        run: |
+          brew install nasm || true
+          scripts/build_ffmpeg.sh
+
+      - name: Build app and DMG
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          scripts/build_app.sh dmg
+          V=$(.venv/bin/python -c 'import caster; print(caster.__version__)')
+          mv "dist/Caster-$V.dmg" "dist/Caster-$V-${{ inputs.label }}.dmg"
+          file dist/Caster.app/Contents/MacOS/Caster
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ inputs.label }}-${{ inputs.runner }}
+          path: dist/*.dmg
