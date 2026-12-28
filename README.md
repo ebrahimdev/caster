@@ -4,8 +4,8 @@
 <p align="center"><b>Play any video from your Mac on your TV. Free. No limits, no account, no setup.</b></p>
 
 <p align="center">
-  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-0.1.0-arm64.dmg"><b>Download for Apple Silicon</b></a> ·
-  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-0.1.0-intel.dmg"><b>Download for Intel Mac</b></a>
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.dmg"><b>Download for Apple Silicon</b></a> ·
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.dmg"><b>Download for Intel Mac</b></a>
 </p>
 
 <p align="center"><img src="assets/screenshot.jpg" width="400" alt="Caster window listing recent videos, with Living Room TV ready to cast"></p>
@@ -47,8 +47,9 @@ Get the latest DMG from [Releases](../../releases): `arm64` for Apple Silicon Ma
 (M1 and newer), `intel` for older ones. Open it and drag Caster to Applications.
 
 **First launch:** Caster isn't signed with an Apple Developer ID yet, so macOS will
-say it can't verify it. Open **System Settings → Privacy & Security**, scroll down,
-and click **Open Anyway** (you only do this once). When asked, allow Caster to find
+say it can't verify it. Click **Done**, open **System Settings → Privacy & Security**,
+scroll down, and click **Open Anyway** (you only do this once). The disk image
+includes a "First time? Open me" picture with these steps. When asked, allow Caster to find
 devices on your local network and to accept incoming connections: that's how your
 TV fetches the video from your Mac.
 

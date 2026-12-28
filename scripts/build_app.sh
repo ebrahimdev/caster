@@ -66,24 +66,28 @@ pb "Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate"
 pb "Add :CFBundleDocumentTypes:0:LSItemContentTypes array"
 pb "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.movie"
 
-# ---- sign (re-sign after editing Info.plist)
+# ---- sign (after editing Info.plist)
 IDENTITY="${CODESIGN_IDENTITY:--}"
 if [ "$IDENTITY" = "-" ]; then
+  # ad-hoc: fine on your own Mac; other Macs need "Open Anyway" once
   codesign --force --deep --sign - dist/Caster.app
 else
-  codesign --force --deep --options runtime --timestamp \
-    --entitlements scripts/entitlements.plist --sign "$IDENTITY" dist/Caster.app
+  # Developer ID: sign every program inside first, then the app (what notarization expects)
+  sign() { codesign --force --options runtime --timestamp \
+             --entitlements scripts/entitlements.plist --sign "$IDENTITY" "$1"; }
+  find dist/Caster.app/Contents -type f | while read -r f; do
+    if file -b "$f" | grep -q "Mach-O"; then sign "$f"; fi
+  done
+  sign dist/Caster.app
 fi
 codesign --verify --deep --strict dist/Caster.app && echo "Signed with: $IDENTITY"
 
-# ---- dmg
+# ---- dmg: a window with the app, an arrow to Applications and first-launch steps
 if [ "${1:-}" = "dmg" ]; then
-  STAGE="build/dmg" && rm -rf "$STAGE" && mkdir -p "$STAGE"
-  cp -R dist/Caster.app "$STAGE/"
-  ln -s /Applications "$STAGE/Applications"
-  rm -f "dist/Caster-$VERSION.dmg"
-  hdiutil create -volname "Caster" -srcfolder "$STAGE" -ov -format UDZO "dist/Caster-$VERSION.dmg" >/dev/null
-  [ "$IDENTITY" != "-" ] && codesign --sign "$IDENTITY" --timestamp "dist/Caster-$VERSION.dmg"
-  echo "Disk image: dist/Caster-$VERSION.dmg"
+  DMG="dist/Caster-$VERSION.dmg"
+  rm -f "$DMG"
+  "$PY" -m dmgbuild -s scripts/dmg_settings.py -D app="$ROOT/dist/Caster.app" "Caster" "$DMG"
+  if [ "$IDENTITY" != "-" ]; then codesign --sign "$IDENTITY" --timestamp "$DMG"; fi
+  echo "Disk image: $DMG"
 fi
 du -sh dist/Caster.app

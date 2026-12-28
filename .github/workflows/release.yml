@@ -68,7 +68,7 @@ jobs:
           if [ -z "$CODESIGN_IDENTITY" ]; then unset CODESIGN_IDENTITY; fi
           scripts/build_app.sh dmg
           V=$(.venv/bin/python -c 'import caster; print(caster.__version__)')
-          mv "dist/Caster-$V.dmg" "dist/Caster-$V-${{ matrix.label }}.dmg"
+          mv "dist/Caster-$V.dmg" "dist/Caster-${{ matrix.label }}.dmg"
 
       - name: Notarize
         if: env.HAS_NOTARY == 'true'

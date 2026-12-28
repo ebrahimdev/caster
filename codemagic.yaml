@@ -24,7 +24,7 @@ workflows:
           .venv/bin/pip install -r requirements.txt
           scripts/build_app.sh dmg
           V=$(.venv/bin/python -c 'import caster; print(caster.__version__)')
-          mv "dist/Caster-$V.dmg" "dist/Caster-$V-arm64.dmg"
+          mv "dist/Caster-$V.dmg" "dist/Caster-arm64.dmg"
           file dist/Caster.app/Contents/MacOS/Caster
     artifacts:
       - dist/*.dmg
