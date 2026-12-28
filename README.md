@@ -1,0 +1,69 @@
+<p align="center"><img src="assets/icon.png" width="128" alt="Caster icon"></p>
+
+<h1 align="center">Caster</h1>
+<p align="center"><b>Play any video from your Mac on your TV. Free. No limits, no account, no setup.</b></p>
+
+---
+
+Most "free" casting apps stop after 5 or 20 minutes, want a subscription, or make
+you set up a media server. VLC is free but often stutters and drops subtitles on
+Chromecast. Caster does one thing well:
+
+1. Open Caster. It already shows the newest videos in your **Downloads** folder
+   (and any other folders you add), real episodes and movies only.
+2. Click one. It plays on your TV.
+
+That's it.
+
+## What it handles for you
+
+- **Any file.** MKV, MP4, AVI, MOV, WebM… If your TV can't play the video or audio
+  (HEVC/x265, Dolby Digital Plus, DTS…), Caster converts it once using your Mac's
+  hardware encoder (typically 10–15× faster than real time), then remembers it.
+- **Subtitles, automatically.** Picks your language (or English), even from files
+  with dozens of unlabeled tracks.
+- **Smart library.** Newest first, searches inside subfolders, hides samples and
+  trailers under 5 minutes, tidies names like
+  `Show.Name.S01E01.720p.HEVC.x265-GROUP` into "Show Name · S01E01".
+- **Full quality.** It sends the real video to the TV, not a blurry screen recording.
+- **Controls.** Click-to-seek progress bar, pause, ±30 s, subtitles on/off.
+  Space and arrow keys work too.
+- **Keeps your Mac awake** while you watch.
+
+Works with Chromecast (all generations), Google TV and TVs with Chromecast built in.
+
+## Download
+
+Get the latest `Caster-x.y.z.dmg` from [Releases](../../releases), open it, and drag
+Caster to Applications.
+
+## Run from source
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py           # uses ffmpeg from your PATH if vendor/ isn't built
+```
+
+## Build the app
+
+```bash
+scripts/build_ffmpeg.sh            # once (~10 min): self-contained LGPL ffmpeg
+scripts/build_app.sh dmg           # → dist/Caster.app and dist/Caster-x.y.z.dmg
+```
+
+See [DISTRIBUTING.md](DISTRIBUTING.md) for signing, notarization and releases.
+
+## How it works
+
+`caster/engine.py` finds Chromecasts with mDNS (via
+[pychromecast](https://github.com/home-assistant-libs/pychromecast)), checks the file
+with ffprobe, converts only what the TV can't play, serves the result from a small
+local HTTP server with seeking support, and tells the TV to play it.
+`caster/library.py` scans your folders. The window is `ui/index.html` running in a
+native WebKit view via [pywebview](https://pywebview.flowrl.com).
+
+## License
+
+Caster is MIT licensed. The app bundles [FFmpeg](https://ffmpeg.org), built from
+unmodified source under the LGPL v2.1 (no GPL components); see
+`scripts/build_ffmpeg.sh` for the exact configuration.

@@ -1,0 +1,117 @@
+"""Caster: the app window. HTML interface in ui/, logic in engine.py."""
+import os
+import sys
+
+import webview
+from webview.dom import DOMEventHandler
+
+from caster.engine import FFPROBE, Engine
+from caster.library import Library
+
+VIDEO_TYPES = ("Videos (*.mkv;*.mp4;*.m4v;*.avi;*.mov;*.webm;*.ts;*.wmv;*.flv;*.mpg;*.mpeg)",
+               "All files (*.*)")
+
+
+def ui_path():
+    base = getattr(sys, "_MEIPASS", os.path.join(os.path.dirname(__file__), ".."))
+    return os.path.join(base, "ui", "index.html")
+
+
+class Api:
+    """Methods the page can call as window.pywebview.api.<name>()."""
+
+    def __init__(self, engine, library):
+        self._engine = engine   # leading underscore: not exposed to the page
+        self._library = library
+        self._window = None
+
+    # ---- library
+
+    def videos(self, query=""):
+        self._library.rescan(if_older_than=60)  # pick up new downloads
+        return self._library.videos(query or "")
+
+    def refresh(self):
+        self._library.rescan()
+
+    def play(self, path):
+        self._engine.open(path)
+
+    def folders(self):
+        return {"folders": self._library.folders(), "hide_short": self._library.hide_short()}
+
+    def add_folder(self):
+        picked = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        if picked:
+            self._library.add_folder(picked[0] if isinstance(picked, (list, tuple)) else picked)
+
+    def remove_folder(self, path):
+        self._library.remove_folder(path)
+
+    def set_hide_short(self, on):
+        self._library.set_hide_short(on)
+
+    # ---- playback
+
+    def state(self):
+        return self._engine.state()
+
+    def devices(self):
+        return self._engine.devices()
+
+    def select_device(self, uuid):
+        self._engine.select(uuid)
+
+    def choose_file(self):
+        picked = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=VIDEO_TYPES)
+        if picked:
+            self._engine.open(picked[0])
+
+    def toggle(self):
+        self._engine.toggle()
+
+    def seek(self, seconds):
+        self._engine.seek(seconds)
+
+    def skip(self, delta):
+        self._engine.skip(delta)
+
+    def set_subs(self, on):
+        self._engine.set_subs(on)
+
+    def stop(self):
+        self._engine.stop()
+
+    def cancel(self):
+        self._engine.cancel()
+
+
+def main():
+    engine = Engine()
+    library = Library(FFPROBE)
+    library.rescan()
+    api = Api(engine, library)
+    window = webview.create_window(
+        "Caster", ui_path(), js_api=api, width=460, height=660,
+        resizable=False, background_color="#17181B")
+    api._window = window
+
+    def on_drop(e):
+        files = (e.get("dataTransfer") or {}).get("files") or []
+        for f in files:
+            path = f.get("pywebviewFullPath")
+            if path:
+                engine.open(path)
+                break
+
+    def wire_up():
+        doc = window.dom.document
+        doc.events.dragover += DOMEventHandler(lambda e: None, True, True)
+        doc.events.drop += DOMEventHandler(on_drop, True, True)
+
+    window.events.closed += engine.shutdown
+    webview.start(wire_up)
+
+
+if __name__ == "__main__":
+    main()

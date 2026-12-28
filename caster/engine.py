@@ -1,0 +1,524 @@
+"""Caster engine: find Chromecasts, prepare a video, serve it, control playback.
+
+The UI talks to one Engine object. Everything slow (discovery, conversion,
+connecting) runs on background threads; the UI polls `state()`.
+"""
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+import pychromecast
+
+from caster.library import pretty_title
+
+# ---------------------------------------------------------------- paths
+
+
+def _find_bin(name):
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+    if getattr(sys, "_MEIPASS", None):  # inside the built app
+        candidates.append(os.path.join(sys._MEIPASS, "bin", name))
+    candidates.append(os.path.join(here, "..", "vendor", "ffmpeg", "bin", name))
+    for c in candidates:
+        if os.path.exists(c):
+            return os.path.abspath(c)
+    return shutil.which(name) or name
+
+
+FFMPEG = _find_bin("ffmpeg")
+FFPROBE = _find_bin("ffprobe")
+CACHE_DIR = os.path.expanduser("~/Library/Caches/Caster")
+KEEP_CACHED = 3  # converted videos to keep around for instant replays
+
+# ---------------------------------------------------------------- media rules
+
+TEXT_SUBS = ("subrip", "ass", "ssa", "mov_text", "webvtt", "text")
+ENGLISH_WORDS = set(
+    "the you and to of a is it that what i in this we he be for not are have "
+    "was my me your on with do don't just all".split())
+# ISO 639-1 -> the 639-2 codes video files use
+LANG3 = {"en": ("eng",), "fr": ("fre", "fra"), "de": ("ger", "deu"), "es": ("spa",),
+         "it": ("ita",), "pt": ("por",), "ru": ("rus",), "ja": ("jpn",),
+         "zh": ("chi", "zho"), "ko": ("kor",), "ar": ("ara",), "fa": ("per", "fas"),
+         "tr": ("tur",), "pl": ("pol",), "nl": ("dut", "nld"), "sv": ("swe",),
+         "da": ("dan",), "no": ("nor", "nob"), "fi": ("fin",), "el": ("gre", "ell"),
+         "he": ("heb",), "hi": ("hin",), "uk": ("ukr",), "cs": ("cze", "ces"),
+         "hu": ("hun",), "ro": ("rum", "ron"), "vi": ("vie",), "th": ("tha",),
+         "id": ("ind",)}
+
+
+def user_language():
+    try:
+        out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                             capture_output=True, text=True, timeout=3).stdout
+        m = re.search(r'"?([a-z]{2})', out)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    return "en"
+
+
+def can_play_hevc(cast_info):
+    """Newer Chromecasts decode HEVC themselves; Gen 1-3 can't."""
+    model = (cast_info.model_name or "").lower()
+    return any(k in model for k in ("ultra", "google tv", "streamer"))
+
+
+def probe(path):
+    out = subprocess.run(
+        [FFPROBE, "-v", "error", "-show_entries",
+         "stream=index,codec_type,codec_name,pix_fmt,width,height:"
+         "stream_tags=language,title:stream_disposition=forced:format=duration",
+         "-of", "json", path],
+        capture_output=True, text=True)
+    if out.returncode != 0:
+        raise ValueError("This doesn't look like a video file.")
+    info = json.loads(out.stdout)
+    streams = info.get("streams", [])
+    video = next((s for s in streams if s["codec_type"] == "video"
+                  and s.get("codec_name") not in ("mjpeg", "png")), None)
+    if not video:
+        raise ValueError("This file has no video in it.")
+    audio = next((s for s in streams if s["codec_type"] == "audio"), None)
+    subs = [s for s in streams if s["codec_type"] == "subtitle"
+            and s.get("codec_name") in TEXT_SUBS]
+    return {"video": video, "audio": audio, "subs": subs,
+            "duration": float(info.get("format", {}).get("duration") or 0)}
+
+
+def plan_for(path, media, cast_info):
+    """Decide what has to happen for the TV to play this file."""
+    v, a = media["video"], media["audio"]
+    hevc_ok = can_play_hevc(cast_info)
+    vcodec, pix = v.get("codec_name"), v.get("pix_fmt", "")
+    big = (v.get("width") or 0) > 1920 and not hevc_ok  # old ones top out at 1080p
+    video_ok = not big and (
+        (vcodec == "h264" and pix in ("yuv420p", "yuvj420p"))
+        or (vcodec == "hevc" and hevc_ok and pix in ("yuv420p", "yuv420p10le")))
+    audio_ok = a is None or a.get("codec_name") in ("aac", "mp3")
+    is_mp4 = path.lower().endswith((".mp4", ".m4v"))
+    return {"video_copy": video_ok, "audio_copy": audio_ok,
+            "direct": video_ok and audio_ok and is_mp4,
+            "height": min(v.get("height") or 1080, 1080)}
+
+
+def pick_subtitles(media, lang):
+    """Choose the subtitle track to show: the user's language, else English."""
+    subs = media["subs"]
+    if not subs:
+        return None, None
+
+    def tagged(codes):
+        return [s for s in subs
+                if (s.get("tags", {}).get("language") or "").lower() in codes
+                and not s.get("disposition", {}).get("forced")]
+
+    for codes in (LANG3.get(lang, ()), ("eng", "en")):
+        hits = tagged(codes) if codes else []
+        if hits:
+            return hits, False
+    if any(s.get("tags", {}).get("language") not in (None, "", "und") for s in subs):
+        return None, None  # tracks are labeled, none in a language we want
+    return subs, True      # untagged: read them and find the English one
+
+
+def extract_subtitles(path, candidates, guess_english, out_vtt):
+    tmpdir = out_vtt + ".d"
+    os.makedirs(tmpdir, exist_ok=True)
+    args = []
+    for s in candidates[:60]:
+        args += ["-map", f"0:{s['index']}", os.path.join(tmpdir, f"{s['index']}.vtt")]
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", path, *args],
+                   capture_output=True)
+    best, best_key = None, None
+    for s in candidates[:60]:
+        f = os.path.join(tmpdir, f"{s['index']}.vtt")
+        if not os.path.exists(f):
+            continue
+        text = open(f, encoding="utf-8", errors="ignore").read()
+        if text.count("-->") < 5:
+            continue
+        if guess_english:
+            words = re.findall(r"\w+", re.sub(r"\d\d:\d\d\S*", "", text).lower())
+            if sum(w in ENGLISH_WORDS for w in words) / max(1, len(words)) < 0.15:
+                continue
+        key = text.count("[")  # prefer plain subs over [sound descriptions]
+        if best_key is None or key < best_key:
+            best, best_key = f, key
+        if not guess_english:
+            break
+    if best:
+        os.replace(best, out_vtt)
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    return out_vtt if best else None
+
+
+def prune_cache():
+    try:
+        files = [os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR)]
+    except FileNotFoundError:
+        return
+    for f in files:
+        if f.endswith(".part"):
+            os.remove(f)
+    videos = sorted((f for f in files if f.endswith(".mp4")),
+                    key=os.path.getmtime, reverse=True)
+    for f in videos[KEEP_CACHED:]:
+        for extra in (f, f[:-4] + ".vtt"):
+            if os.path.exists(extra):
+                os.remove(extra)
+
+
+# ---------------------------------------------------------------- file server
+
+
+class _Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    files = {}  # url path -> (file path, mime)
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.end_headers()
+
+    def do_HEAD(self):
+        self._serve(False)
+
+    def do_GET(self):
+        self._serve(True)
+
+    def _serve(self, body):
+        entry = self.server.files.get(self.path.split("?")[0])
+        if not entry or not os.path.exists(entry[0]):
+            self.send_error(404)
+            return
+        path, mime = entry
+        size = os.path.getsize(path)
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                if m.group(2):
+                    end = min(int(m.group(2)), size - 1)
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        if not body:
+            return
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the TV drops connections when seeking
+
+    def log_message(self, *a):
+        pass
+
+
+# ---------------------------------------------------------------- engine
+
+
+class Engine:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._casts = {}          # uuid -> Chromecast
+        self._selected = None     # uuid
+        self._cast = None         # connected Chromecast
+        self._proc = None         # running ffmpeg
+        self._cancel = False
+        self._awake = None
+        self._seen_active = False
+        self._lang = user_language()
+        self._s = {"screen": "drop", "error": None, "title": None, "info": None,
+                   "progress": 0, "eta": None, "has_subs": False, "subs_on": True,
+                   "player": None, "pos": 0, "dur": 0}
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        prune_cache()
+
+        self._server = _Server(("0.0.0.0", 0), _Handler)
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        # Discovery keeps running for the app's whole life (connections need it).
+        self._browser = pychromecast.get_chromecasts(
+            blocking=False, callback=self._found)
+
+    # ---- discovery
+
+    def _found(self, cast):
+        with self._lock:
+            self._casts[str(cast.uuid)] = cast
+            if self._selected is None:
+                self._selected = str(cast.uuid)
+
+    def devices(self):
+        with self._lock:
+            return [{"id": u, "name": c.cast_info.friendly_name,
+                     "model": c.cast_info.model_name, "selected": u == self._selected}
+                    for u, c in sorted(self._casts.items(),
+                                       key=lambda kv: kv[1].cast_info.friendly_name)]
+
+    def select(self, uuid):
+        with self._lock:
+            if uuid in self._casts:
+                self._selected = uuid
+
+    # ---- state for the UI
+
+    def state(self):
+        with self._lock:
+            s = dict(self._s)
+            cast = self._casts.get(self._selected)
+            s["device"] = cast.cast_info.friendly_name if cast else None
+        if s["screen"] == "playing" and self._cast:
+            st = self._cast.media_controller.status
+            s["player"] = st.player_state
+            s["pos"] = st.adjusted_current_time or 0
+            s["dur"] = st.duration or s["dur"]
+            if st.player_state in ("PLAYING", "BUFFERING", "PAUSED"):
+                self._seen_active = True
+            elif (st.player_state == "IDLE" and self._seen_active
+                  and st.idle_reason in ("FINISHED", "CANCELLED", "ERROR", "INTERRUPTED")):
+                self._finish("The TV couldn't play this video." if st.idle_reason == "ERROR" else None)
+                return self.state()
+        return s
+
+    def _set(self, **kw):
+        with self._lock:
+            self._s.update(kw)
+
+    # ---- the main flow
+
+    def open(self, path):
+        if self._s["screen"] in ("preparing", "starting"):
+            return
+        if not path or not os.path.isfile(path):
+            self._set(error="That file can't be opened.")
+            return
+        with self._lock:
+            cast = self._casts.get(self._selected)
+        if not cast:
+            self._set(error="No TV found yet. Check it's on and on the same Wi-Fi.")
+            return
+        self._cancel = False
+        name, extras = pretty_title(path)
+        title = " · ".join([name] + [e for e in extras if e[:1] == "S" or e.isdigit()])
+        self._set(screen="preparing", error=None, title=title, info="Checking the video…",
+                  progress=0, eta=None, has_subs=False, subs_on=True, pos=0, dur=0)
+        threading.Thread(target=self._prepare_and_play, args=(path, cast, title),
+                         daemon=True).start()
+
+    def _prepare_and_play(self, path, cast, title):
+        try:
+            self._keep_awake(True)
+            media = probe(path)
+            plan = plan_for(path, media, cast.cast_info)
+            st = os.stat(path)
+            key = hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime}|{plan}".encode()).hexdigest()[:16]
+            base = os.path.join(CACHE_DIR, key)
+
+            vtt = base + ".vtt"
+            if not os.path.exists(vtt):
+                cands, guess = pick_subtitles(media, self._lang)
+                if cands:
+                    self._set(info="Finding subtitles…")
+                    extract_subtitles(path, cands, guess, vtt)
+            vtt = vtt if os.path.exists(vtt) else None
+
+            if plan["direct"]:
+                video = path
+            else:
+                video = base + ".mp4"
+                if not os.path.exists(video):
+                    self._convert(path, video, media, plan)
+                os.utime(video)  # mark as recently used for the cache
+            if self._cancel:
+                raise _Cancelled()
+
+            self._set(screen="starting", info="Starting on your TV…", has_subs=bool(vtt),
+                      dur=media["duration"])
+            self._play(cast, video, vtt, title)
+            self._set(screen="playing", info=None)
+        except _Cancelled:
+            self._finish(None)
+        except Exception as e:  # show the problem instead of crashing
+            self._finish(str(e) or "Something went wrong.")
+
+    def _convert(self, src, dst, media, plan):
+        v_label = "copy" if plan["video_copy"] else "convert"
+        a_label = "copy" if plan["audio_copy"] else "convert"
+        only_remux = plan["video_copy"] and plan["audio_copy"]
+        self._set(info="Getting it ready for your TV…" if not only_remux
+                  else "Repackaging for your TV…")
+        if plan["video_copy"]:
+            vargs = ["-c:v", "copy"]
+            pre = []
+        else:
+            h = plan["height"]
+            rate = "8M" if h > 720 else "5M" if h > 480 else "3M"
+            pre = ["-hwaccel", "videotoolbox"]
+            vargs = ["-c:v", "h264_videotoolbox", "-b:v", rate, "-maxrate", rate,
+                     "-profile:v", "high", "-pix_fmt", "yuv420p",
+                     # fit inside 1920x1080 (older Chromecasts' limit), keep shape, even sizes
+                     "-vf", "scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease"
+                            ":force_divisible_by=2"]
+        aargs = ["-c:a", "copy"] if plan["audio_copy"] else ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+        tmp = dst + ".part"
+        cmd = [FFMPEG, "-y", "-v", "error", *pre, "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
+               *vargs, *aargs, "-movflags", "+faststart", "-f", "mp4",
+               "-progress", "pipe:1", "-nostats", tmp]
+        self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      text=True)
+        dur = media["duration"] or 1
+        done, speed = 0.0, 0.0
+        for line in self._proc.stdout:
+            if line.startswith("out_time_us="):
+                try:
+                    done = int(line.split("=")[1]) / 1e6
+                except ValueError:
+                    pass
+            elif line.startswith("speed="):
+                try:
+                    speed = float(line.split("=")[1].strip().rstrip("x"))
+                except ValueError:
+                    pass
+            elif line.startswith("progress="):
+                eta = (dur - done) / speed if speed > 0 else None
+                self._set(progress=max(0, min(99, int(done / dur * 100))), eta=eta)
+        err = self._proc.stderr.read()
+        code = self._proc.wait()
+        self._proc = None
+        if self._cancel:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise _Cancelled()
+        if code != 0:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise RuntimeError("Couldn't convert this video. " + (err.strip().splitlines() or [""])[-1][:160])
+        os.replace(tmp, dst)
+        self._set(progress=100, eta=0)
+        prune_cache()
+
+    def _play(self, cast, video, vtt, title):
+        cast.wait(timeout=15)
+        host = cast.cast_info.host
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect((host, 8009))
+        ip = s.getsockname()[0]
+        s.close()
+        tag = str(int(time.time()))
+        self._server.files = {"/video.mp4": (video, "video/mp4")}
+        if vtt:
+            self._server.files["/subs.vtt"] = (vtt, "text/vtt")
+        base = f"http://{ip}:{self._server.server_port}"
+        mc = cast.media_controller
+        mc.play_media(f"{base}/video.mp4?{tag}", "video/mp4", title=title,
+                      subtitles=f"{base}/subs.vtt?{tag}" if vtt else None)
+        mc.block_until_active(timeout=30)
+        if vtt:
+            mc.enable_subtitle(1)
+        self._seen_active = False
+        self._cast = cast
+
+    def _finish(self, error):
+        self._cast = None
+        self._keep_awake(False)
+        self._set(screen="drop", error=error, player=None, progress=0, eta=None)
+
+    # ---- controls
+
+    def toggle(self):
+        if self._cast:
+            mc = self._cast.media_controller
+            mc.pause() if mc.status.player_state == "PLAYING" else mc.play()
+
+    def seek(self, seconds):
+        if self._cast:
+            dur = self._cast.media_controller.status.duration or seconds
+            self._cast.media_controller.seek(max(0, min(float(seconds), dur - 1)))
+
+    def skip(self, delta):
+        if self._cast:
+            pos = self._cast.media_controller.status.adjusted_current_time or 0
+            self.seek(pos + float(delta))
+
+    def set_subs(self, on):
+        if self._cast and self._s["has_subs"]:
+            mc = self._cast.media_controller
+            mc.enable_subtitle(1) if on else mc.disable_subtitle()
+            self._set(subs_on=bool(on))
+
+    def stop(self):
+        if self._cast:
+            try:
+                self._cast.media_controller.stop()
+            except Exception:
+                pass
+        self._finish(None)
+
+    def cancel(self):
+        self._cancel = True
+        if self._proc:
+            self._proc.terminate()
+
+    def shutdown(self):
+        self.cancel()
+        if self._cast:
+            try:
+                self._cast.media_controller.stop()
+            except Exception:
+                pass
+        self._keep_awake(False)
+        try:
+            self._browser.stop_discovery()
+        except Exception:
+            pass
+
+    # ---- keep the Mac awake while preparing / playing
+
+    def _keep_awake(self, on):
+        if on and not self._awake:
+            try:
+                self._awake = subprocess.Popen(["caffeinate", "-ims", "-w", str(os.getpid())])
+            except FileNotFoundError:
+                pass
+        elif not on and self._awake:
+            self._awake.terminate()
+            self._awake = None
+
+
+class _Cancelled(Exception):
+    pass

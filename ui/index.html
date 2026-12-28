@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Caster</title>
+<style>
+  :root {
+    --bg: #17181B; --surface: #202227; --line: #2E3137; --line2: #3A3D44;
+    --text: #ECEDEF; --muted: #A3A6AE; --faint: #8C9099; --accent: #5B9BFF; --accent-ink: #0B1220;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; cursor: default; overflow: hidden; }
+  main { height: 100%; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+  [hidden] { display: none !important; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #8AB4FF; outline-offset: 3px; }
+
+  .primary { height: 44px; padding: 0 22px; border: none; border-radius: 10px; background: var(--accent);
+    color: var(--accent-ink); font-size: 15px; font-weight: 600; }
+  .secondary { height: 44px; border: 1px solid var(--line2); border-radius: 10px; background: transparent;
+    font-size: 14px; font-weight: 500; }
+  .secondary:hover { background: #24262B; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+  /* drop */
+  .drop { flex: 1; border: 1.5px dashed #5B9BFF66; border-radius: 16px; background: #1C1E22;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 24px; text-align: center; transition: background .15s, border-color .15s; }
+  .drop.over { background: #1F2A3F; border-color: var(--accent); }
+  .badge { width: 64px; height: 64px; border-radius: 18px; background: #23304A; display: flex; align-items: center; justify-content: center; }
+  .drop p { font-size: 14px; color: var(--muted); max-width: 290px; }
+  .error { padding: 12px 14px; border-radius: 12px; background: #3A1F22; border: 1px solid #6B2E33; color: #FFC9CC; font-size: 13px; }
+
+  .tv { display: flex; flex-direction: column; gap: 8px; }
+  .tvbox { position: relative; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+  .tvbox select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .tvname { flex: 1; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .note { font-size: 12px; color: var(--faint); text-align: center; }
+
+  /* preparing */
+  .file { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+  .file .ico { width: 48px; height: 48px; flex: none; border-radius: 12px; background: #2A2D33; display: flex; align-items: center; justify-content: center; }
+  .file .name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file .meta { font-size: 13px; color: var(--muted); }
+  .middle { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 0 4px; }
+  .bar { height: 8px; border-radius: 4px; background: #2A2D33; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .4s; }
+  .bar.indeterminate > div { width: 30%; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .bar.indeterminate > div { animation: none; width: 100%; opacity: .5; } }
+  .row { display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  /* playing */
+  .screen { aspect-ratio: 2 / 1; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #C9CCD2; }
+  .title { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .scrub { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; margin: 0;
+    background: #3A3D44; cursor: pointer; }
+  .scrub::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+  .scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: #fff; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 8px; }
+  .controls { display: flex; align-items: center; justify-content: center; gap: 28px; }
+  .ctl { width: 48px; height: 48px; border-radius: 50%; border: none; background: transparent; display: flex;
+    align-items: center; justify-content: center; position: relative; }
+  .ctl:hover { background: #2A2D33; }
+  .ctl span { position: absolute; font-size: 8px; font-weight: 700; top: 19px; }
+  .play { width: 64px; height: 64px; border-radius: 50%; border: none; background: #fff; color: var(--bg);
+    display: flex; align-items: center; justify-content: center; }
+  .bottom { display: flex; gap: 10px; margin-top: auto; }
+  .bottom button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .subs-on { background: #23304A !important; border-color: var(--accent) !important; }
+
+  /* home */
+  main { position: relative; }
+  .chip { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: transparent; color: #C9CCD2; font-size: 13px; font-weight: 500; }
+  .chip:hover { background: #24262B; }
+  .search { width: 100%; height: 40px; padding: 0 12px 0 36px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font: inherit; outline: none; -webkit-user-select: text; user-select: text; }
+  .search:focus { border-color: var(--accent); }
+  .search::placeholder { color: var(--faint); }
+  .list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; display: flex; flex-direction: column; }
+  .vid { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; border: none;
+    background: transparent; text-align: left; width: 100%; }
+  .vid:hover, .vid:focus-visible { background: #22252B; }
+  .thumb { width: 64px; height: 44px; flex: none; border-radius: 8px; position: relative; display: flex;
+    align-items: center; justify-content: center; }
+  .thumb b { position: absolute; right: 4px; bottom: 3px; font-size: 10px; font-weight: 600; padding: 0 4px;
+    border-radius: 4px; background: rgba(0,0,0,.55); color: #fff; font-variant-numeric: tabular-nums; }
+  .vt { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vm { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .when { font-size: 12px; color: var(--faint); flex: none; }
+  .empty { padding: 36px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+  .link { border: none; background: none; padding: 0; color: #8AB4FF; font-weight: 600; font-size: 12px; }
+  .link:hover { color: #B5CEFF; }
+  .overlay { position: absolute; inset: 8px; z-index: 5; border: 2px dashed var(--accent); border-radius: 16px;
+    background: rgba(23,24,27,.92); display: none; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700; pointer-events: none; }
+  .overlay.over { display: flex; }
+  /* folders */
+  .folders { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+  .frow { display: flex; align-items: center; gap: 12px; padding: 0 8px 0 14px; height: 56px; }
+  .frow + .frow { border-top: 1px solid var(--line); }
+  .rm { width: 36px; height: 36px; border-radius: 8px; border: none; background: transparent; color: var(--muted);
+    display: flex; align-items: center; justify-content: center; }
+  .rm:hover { background: #2A2D33; color: #fff; }
+  .addbtn { height: 44px; border-radius: 10px; border: 1px dashed #4A8BFF88; background: transparent; font-size: 14px;
+    font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .addbtn:hover { background: #1F2A3F; }
+  .toggle { display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 12px 14px; border-radius: 12px;
+    background: #1C1E22; cursor: pointer; }
+  .toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<main id="drop-screen" style="padding:20px;gap:14px">
+  <div id="dropzone" class="overlay" aria-hidden="true"><div>Drop to play on your TV</div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <h1 style="font-size:20px">Your videos</h1>
+    <button id="open-folders" class="chip" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Folders
+    </button>
+  </div>
+  <div style="position:relative">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C9099" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position:absolute;left:12px;top:12px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" class="search" type="search" placeholder="Search your videos" aria-label="Search your videos" autocomplete="off">
+  </div>
+  <div id="error" class="error" role="alert" hidden></div>
+  <div id="list" class="list" role="list"></div>
+  <div class="tvbox" style="height:48px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9CCD2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/></svg>
+    <span class="tvname" style="font-size:14px"><span style="color:var(--muted)">Cast to</span> <b id="tvname" style="font-weight:600">Looking for TVs…</b></span>
+    <span id="tvstatus" class="status" style="color:#A3A6AE"><span class="dot" style="background:#8C9099"></span>Searching</span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C9099" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    <select id="device" aria-label="Cast to"></select>
+  </div>
+  <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--faint)">
+    <span>Or drop any video on this window</span>
+    <button id="choose" class="link" type="button">Choose a file…</button>
+  </div>
+</main>
+
+<main id="folders-screen" hidden style="padding:20px 24px 24px;gap:16px">
+  <button id="back-home" class="link" type="button" style="align-self:flex-start;display:flex;align-items:center;gap:4px;height:32px;font-size:13px">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Your videos
+  </button>
+  <div>
+    <h1>Where Caster looks</h1>
+    <p style="color:var(--muted);margin-top:6px">Caster lists the newest videos in these folders and everything inside them.</p>
+  </div>
+  <div id="folder-list" class="folders"></div>
+  <button id="add-folder" class="addbtn" type="button">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a folder…
+  </button>
+  <label class="toggle">
+    <input id="hide-short" type="checkbox">
+    <span><span style="display:block;font-size:14px;font-weight:500">Hide videos under 5 minutes</span>
+    <span style="font-size:12px;color:var(--muted)">Skips samples, trailers and clips</span></span>
+  </label>
+</main>
+
+<main id="prep-screen" hidden>
+  <div class="file">
+    <div class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9CCD2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></div>
+    <div style="min-width:0">
+      <div id="prep-title" class="name"></div>
+      <div id="prep-device" class="meta"></div>
+    </div>
+  </div>
+  <div class="middle">
+    <h1 id="prep-heading">Getting it ready for your TV</h1>
+    <p id="prep-text" style="color:var(--muted)">Your TV can’t play this format, so Caster is converting it. This only happens once per video.</p>
+    <div>
+      <div id="prep-bar" class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <div class="row" style="margin-top:8px"><span id="prep-pct" style="font-weight:600"></span><span id="prep-eta" style="color:var(--muted)"></span></div>
+    </div>
+  </div>
+  <button id="cancel" class="secondary" type="button">Cancel</button>
+</main>
+
+<main id="play-screen" hidden>
+  <div class="screen">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#5B9BFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M6.5 13.5a4 4 0 0 1 4-4"/><path d="M6.5 10.5a1 1 0 0 1 1-1"/></svg>
+    <div id="play-status">Playing</div>
+  </div>
+  <div>
+    <div id="play-title" class="title"></div>
+    <div id="play-sub" class="sub"></div>
+  </div>
+  <div>
+    <input id="scrub" class="scrub" type="range" min="0" max="100" step="1" value="0" aria-label="Position in video">
+    <div class="times"><span id="pos">0:00</span><span id="left">-0:00</span></div>
+  </div>
+  <div class="controls">
+    <button id="back" class="ctl" type="button" aria-label="Back 30 seconds">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><span aria-hidden="true">30</span>
+    </button>
+    <button id="toggle" class="play" type="button" aria-label="Pause">
+      <svg id="ic-pause" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg id="ic-play" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+    </button>
+    <button id="fwd" class="ctl" type="button" aria-label="Forward 30 seconds">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/></svg><span aria-hidden="true">30</span>
+    </button>
+  </div>
+  <div class="bottom">
+    <button id="subs" class="secondary" type="button" aria-pressed="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h6"/></svg>
+      <span id="subs-label">Subtitles: On</span>
+    </button>
+    <button id="stop" class="secondary" type="button">Stop casting</button>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let api = null, dragging = false, lastScreen = null, state = {};
+
+function fmt(s) {
+  s = Math.max(0, Math.round(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+function eta(sec) {
+  if (sec == null) return 'Working it out…';
+  if (sec < 60) return 'Less than a minute left';
+  return 'About ' + Math.round(sec / 60) + ' min left';
+}
+let view = 'home', query = '', videosTimer = null;
+
+function show(screen) {
+  $('drop-screen').hidden = !(screen === 'drop' && view === 'home');
+  $('folders-screen').hidden = !(screen === 'drop' && view === 'folders');
+  $('prep-screen').hidden = !(screen === 'preparing' || screen === 'starting');
+  $('play-screen').hidden = screen !== 'playing';
+}
+
+function render(s) {
+  state = s;
+  const screen = s.screen;
+  if (screen !== lastScreen) {
+    show(screen); lastScreen = screen;
+    if (screen === 'drop' && api) { lastList = ''; loadVideos(); }
+  }
+
+  if (screen === 'drop') {
+    $('error').hidden = !s.error;
+    $('error').textContent = s.error || '';
+  }
+  if (screen === 'preparing' || screen === 'starting') {
+    $('prep-title').textContent = s.title || '';
+    $('prep-device').textContent = s.device ? 'Casting to ' + s.device : '';
+    const converting = screen === 'preparing' && /ready|Repackaging/.test(s.info || '');
+    $('prep-heading').textContent = screen === 'starting' ? 'Starting on your TV…' : (s.info || 'Checking the video…');
+    $('prep-text').hidden = !converting;
+    if (/Repackaging/.test(s.info || '')) $('prep-text').textContent = 'Quick repackage so your TV can read the file. This only happens once per video.';
+    else $('prep-text').textContent = 'Your TV can’t play this format, so Caster is converting it. This only happens once per video.';
+    const bar = $('prep-bar');
+    bar.classList.toggle('indeterminate', !converting);
+    bar.firstElementChild.style.width = converting ? s.progress + '%' : '';
+    bar.setAttribute('aria-valuenow', converting ? s.progress : 0);
+    $('prep-pct').textContent = converting ? s.progress + '%' : '';
+    $('prep-eta').textContent = converting ? eta(s.eta) : '';
+  }
+  if (screen === 'playing') {
+    const playing = s.player === 'PLAYING' || s.player === 'BUFFERING';
+    $('play-title').textContent = s.title || '';
+    $('play-sub').textContent = (s.device || 'TV') + (s.has_subs ? (s.subs_on ? ' · Subtitles on' : ' · Subtitles off') : '');
+    $('play-status').textContent = (s.player === 'PAUSED' ? 'Paused on ' : s.player === 'BUFFERING' ? 'Loading on ' : 'Playing on ') + (s.device || 'your TV');
+    $('ic-pause').hidden = !playing; $('ic-play').hidden = playing;
+    $('toggle').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    const scrub = $('scrub');
+    if (!dragging) {
+      scrub.max = Math.max(1, Math.floor(s.dur || 0));
+      scrub.value = Math.floor(s.pos || 0);
+    }
+    const pos = dragging ? Number(scrub.value) : s.pos;
+    const pct = (s.dur ? Math.min(100, pos / s.dur * 100) : 0).toFixed(2) + '%';
+    scrub.style.background = `linear-gradient(to right, var(--accent) ${pct}, #3A3D44 ${pct})`;
+    scrub.setAttribute('aria-valuetext', fmt(pos) + ' of ' + fmt(s.dur));
+    $('pos').textContent = fmt(pos);
+    $('left').textContent = '-' + fmt((s.dur || 0) - pos);
+    $('subs').hidden = !s.has_subs;
+    $('subs').classList.toggle('subs-on', !!s.subs_on);
+    $('subs').setAttribute('aria-pressed', String(!!s.subs_on));
+    $('subs-label').textContent = 'Subtitles: ' + (s.subs_on ? 'On' : 'Off');
+  }
+}
+
+function renderDevices(list) {
+  const sel = $('device');
+  const current = list.find((d) => d.selected);
+  const html = list.map((d) => `<option value="${d.id}"${d.selected ? ' selected' : ''}></option>`).join('');
+  if (sel.dataset.ids !== list.map((d) => d.id).join()) {
+    sel.innerHTML = html;
+    [...sel.options].forEach((o, i) => { o.textContent = list[i].name; });
+    sel.dataset.ids = list.map((d) => d.id).join();
+  }
+  sel.disabled = list.length === 0;
+  $('tvname').textContent = current ? current.name : 'Looking for TVs…';
+  $('tvstatus').innerHTML = current
+    ? '<span class="dot" style="background:#3FCB6B"></span>Ready'
+    : '<span class="dot" style="background:#8C9099"></span>Searching';
+  $('tvstatus').style.color = current ? '#7FD99A' : '#A3A6AE';
+}
+
+// ---------- your videos
+const TINTS = ['#2B3A5C', '#3A2F52', '#24443F', '#4A3326', '#2F3A46', '#43283A', '#3B3F27'];
+function tint(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TINTS[h % TINTS.length]; }
+function when(t) {
+  const d = new Date(t * 1000), now = new Date();
+  const days = Math.floor((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return days + ' days ago';
+  if (days < 14) return 'Last week';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+let lastList = '';
+function renderVideos(res) {
+  const list = $('list');
+  let html;
+  if (!res.items.length) {
+    html = `<div class="empty">${res.scanning ? 'Looking for videos…'
+      : query ? 'No videos match “' + esc(query) + '”.'
+      : 'No videos found yet.<br>Drop one here, or add a folder where you keep them.'}</div>`;
+  } else {
+    html = res.items.map((v, i) => `
+      <button class="vid" type="button" role="listitem" data-i="${i}">
+        <span class="thumb" style="background:${tint(v.title)}" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" fill-opacity=".85"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+          <b>${fmt(v.duration)}</b>
+        </span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <span class="vt">${esc(v.title)}</span>
+          <span class="vm">${esc([...v.extras, v.folder].join(' · '))}</span>
+        </span>
+        <span class="when">${when(v.added)}</span>
+      </button>`).join('');
+  }
+  if (html !== lastList) {
+    list.innerHTML = html;
+    lastList = html;
+    list.querySelectorAll('.vid').forEach((b) => {
+      const v = res.items[Number(b.dataset.i)];
+      b.setAttribute('aria-label', `Play ${v.title} ${v.extras.join(' ')}, ${fmt(v.duration)}`);
+      b.onclick = () => api.play(v.path);
+    });
+  }
+}
+async function loadVideos() {
+  clearTimeout(videosTimer);
+  try { if (lastScreen === 'drop' && view === 'home') renderVideos(await api.videos(query)); } catch (e) {}
+  videosTimer = setTimeout(loadVideos, 3000);
+}
+
+// ---------- folders
+async function loadFolders() {
+  const res = await api.folders();
+  $('hide-short').checked = !!res.hide_short;
+  $('folder-list').innerHTML = res.folders.length ? res.folders.map((f, i) => `
+    <div class="frow">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B9BFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span style="flex:1;min-width:0">
+        <span class="vt" style="display:block">${esc(f.path.split('/').pop() || f.path)}</span>
+        <span class="vm" style="display:block">${esc(f.label)}${f.missing ? ' · not connected' : ''}</span>
+      </span>
+      <button class="rm" type="button" data-i="${i}" aria-label="Stop looking in ${esc(f.label)}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>`).join('') : '<div class="empty" style="padding:20px">No folders. Add one below.</div>';
+  $('folder-list').querySelectorAll('.rm').forEach((b) => {
+    b.onclick = async () => { await api.remove_folder(res.folders[Number(b.dataset.i)].path); loadFolders(); };
+  });
+}
+function go(v) {
+  view = v; lastList = '';
+  show(lastScreen);
+  if (v === 'folders') loadFolders(); else loadVideos();
+}
+
+async function tick() {
+  try { render(await api.state()); } catch (e) {}
+  setTimeout(tick, 500);
+}
+async function tickDevices() {
+  try { renderDevices(await api.devices()); } catch (e) {}
+  setTimeout(tickDevices, 2000);
+}
+
+window.addEventListener('pywebviewready', () => {
+  api = window.pywebview.api;
+  tick(); tickDevices(); loadVideos();
+});
+
+let searchDebounce;
+$('q').addEventListener('input', (e) => {
+  query = e.target.value;
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(loadVideos, 150);
+});
+$('open-folders').onclick = () => go('folders');
+$('back-home').onclick = () => go('home');
+$('add-folder').onclick = async () => { await api.add_folder(); loadFolders(); };
+$('hide-short').onchange = (e) => api.set_hide_short(e.target.checked);
+
+$('choose').onclick = () => api && api.choose_file();
+$('cancel').onclick = () => api && api.cancel();
+$('stop').onclick = () => api && api.stop();
+$('toggle').onclick = () => api && api.toggle();
+$('back').onclick = () => api && api.skip(-30);
+$('fwd').onclick = () => api && api.skip(30);
+$('subs').onclick = () => api && api.set_subs(!state.subs_on);
+$('device').onchange = (e) => api && api.select_device(e.target.value).then(() => api.devices().then(renderDevices));
+const scrub = $('scrub');
+scrub.addEventListener('input', () => { dragging = true; render(state); });
+scrub.addEventListener('change', () => { api && api.seek(Number(scrub.value)); setTimeout(() => { dragging = false; }, 800); });
+
+const dz = $('dropzone');
+['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, () => dz.classList.add('over')));
+['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => {
+  if (t === 'drop' || !e.relatedTarget) dz.classList.remove('over');
+}));
+
+document.addEventListener('keydown', (e) => {
+  if (lastScreen !== 'playing' || !api || e.target === scrub) return;
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); api.toggle(); }
+  else if (e.key === 'ArrowRight') api.skip(30);
+  else if (e.key === 'ArrowLeft') api.skip(-30);
+});
+</script>
+</body>
+</html>
