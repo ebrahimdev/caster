@@ -38,7 +38,7 @@ class Api:
         self._engine.open(path)
 
     def folders(self):
-        return {"folders": self._library.folders(), "hide_short": self._library.hide_short()}
+        return {"folders": self._library.folders()}
 
     def add_folder(self):
         picked = self._window.create_file_dialog(webview.FileDialog.FOLDER)
@@ -47,9 +47,6 @@ class Api:
 
     def remove_folder(self, path):
         self._library.remove_folder(path)
-
-    def set_hide_short(self, on):
-        self._library.set_hide_short(on)
 
     # ---- playback
 

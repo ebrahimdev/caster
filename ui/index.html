@@ -154,17 +154,12 @@
   </button>
   <div>
     <h1>Where Caster looks</h1>
-    <p style="color:var(--muted);margin-top:6px">Caster lists the newest videos in these folders and everything inside them.</p>
+    <p style="color:var(--muted);margin-top:6px">Caster lists the newest videos in these folders and everything inside them. Clips under 5 minutes are skipped.</p>
   </div>
   <div id="folder-list" class="folders"></div>
   <button id="add-folder" class="addbtn" type="button">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a folder…
   </button>
-  <label class="toggle">
-    <input id="hide-short" type="checkbox">
-    <span><span style="display:block;font-size:14px;font-weight:500">Hide videos under 5 minutes</span>
-    <span style="font-size:12px;color:var(--muted)">Skips samples, trailers and clips</span></span>
-  </label>
 </main>
 
 <main id="prep-screen" hidden>
@@ -367,7 +362,6 @@ async function loadVideos() {
 // ---------- folders
 async function loadFolders() {
   const res = await api.folders();
-  $('hide-short').checked = !!res.hide_short;
   $('folder-list').innerHTML = res.folders.length ? res.folders.map((f, i) => `
     <div class="frow">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B9BFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -412,7 +406,6 @@ $('q').addEventListener('input', (e) => {
 $('open-folders').onclick = () => go('folders');
 $('back-home').onclick = () => go('home');
 $('add-folder').onclick = async () => { await api.add_folder(); loadFolders(); };
-$('hide-short').onchange = (e) => api.set_hide_short(e.target.checked);
 
 $('choose').onclick = () => api && api.choose_file();
 $('cancel').onclick = () => api && api.cancel();

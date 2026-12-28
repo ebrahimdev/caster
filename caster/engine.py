@@ -384,11 +384,9 @@ class Engine:
                   else "Repackaging for your TV…")
         if plan["video_copy"]:
             vargs = ["-c:v", "copy"]
-            pre = []
         else:
             h = plan["height"]
             rate = "8M" if h > 720 else "5M" if h > 480 else "3M"
-            pre = ["-hwaccel", "videotoolbox"]
             vargs = ["-c:v", "h264_videotoolbox", "-b:v", rate, "-maxrate", rate,
                      "-profile:v", "high", "-pix_fmt", "yuv420p",
                      # fit inside 1920x1080 (older Chromecasts' limit), keep shape, even sizes
@@ -396,7 +394,7 @@ class Engine:
                             ":force_divisible_by=2"]
         aargs = ["-c:a", "copy"] if plan["audio_copy"] else ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
         tmp = dst + ".part"
-        cmd = [FFMPEG, "-y", "-v", "error", *pre, "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
+        cmd = [FFMPEG, "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
                *vargs, *aargs, "-movflags", "+faststart", "-f", "mp4",
                "-progress", "pipe:1", "-nostats", tmp]
         self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

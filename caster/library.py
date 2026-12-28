@@ -77,7 +77,7 @@ class Library:
         settings = _load(SETTINGS, {})
         default = [os.path.expanduser("~/Downloads")]
         self._folders = [f for f in settings.get("folders", default)]
-        self._hide_short = settings.get("hide_short", True)
+        self._hide_short = True  # always skip samples, trailers and clips
         self._durations = _load(DURATIONS, {})
         self._items = []
         self._scanning = False
