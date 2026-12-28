@@ -11,8 +11,8 @@ on:
       runner:
         description: GitHub Mac machine pool
         type: choice
-        options: [macos-14, macos-26, macos-15, macos-15-intel]
-        default: macos-14
+        options: [macos-26, macos-15, macos-15-intel]
+        default: macos-26
       label:
         description: Name used in the DMG file name
         default: arm64
