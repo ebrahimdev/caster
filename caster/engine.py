@@ -18,6 +18,7 @@ import time
 import pychromecast
 
 from caster.library import pretty_title
+from caster.progress import Progress
 
 # ---------------------------------------------------------------- paths
 
@@ -262,6 +263,9 @@ class Engine:
         self._cancel = False
         self._awake = None
         self._seen_active = False
+        self._progress = Progress()
+        self._src = None            # the original file being watched
+        self._resumed_from = 0
         self._lang = user_language()
         self._s = {"screen": "drop", "error": None, "title": None, "info": None,
                    "progress": 0, "eta": None, "has_subs": False, "subs_on": True,
@@ -302,6 +306,7 @@ class Engine:
             s = dict(self._s)
             cast = self._casts.get(self._selected)
             s["device"] = cast.cast_info.friendly_name if cast else None
+            s["resumed_from"] = self._resumed_from
         if s["screen"] == "playing" and self._cast:
             st = self._cast.media_controller.status
             s["player"] = st.player_state
@@ -309,8 +314,12 @@ class Engine:
             s["dur"] = st.duration or s["dur"]
             if st.player_state in ("PLAYING", "BUFFERING", "PAUSED"):
                 self._seen_active = True
+                if s["pos"] > 1 and s["dur"]:
+                    self._progress.update(self._src, s["pos"], s["dur"])
             elif (st.player_state == "IDLE" and self._seen_active
                   and st.idle_reason in ("FINISHED", "CANCELLED", "ERROR", "INTERRUPTED")):
+                if st.idle_reason == "FINISHED":
+                    self._progress.mark_watched(self._src, s["dur"])
                 self._finish("The TV couldn't play this video." if st.idle_reason == "ERROR" else None)
                 return self.state()
         return s
@@ -333,6 +342,9 @@ class Engine:
             self._set(error="No TV found yet. Check it's on and on the same Wi-Fi.")
             return
         self._cancel = False
+        self._save_position()               # switching videos: remember the old one
+        self._src = path
+        self._resumed_from = self._progress.resume_point(path)
         name, extras = pretty_title(path)
         title = " · ".join([name] + [e for e in extras if e[:1] == "S" or e.isdigit()])
         self._set(screen="preparing", error=None, title=title, info="Checking the video…",
@@ -369,7 +381,7 @@ class Engine:
 
             self._set(screen="starting", info="Starting on your TV…", has_subs=bool(vtt),
                       dur=media["duration"])
-            self._play(cast, video, vtt, title)
+            self._play(cast, video, vtt, title, self._resumed_from)
             self._set(screen="playing", info=None)
         except _Cancelled:
             self._finish(None)
@@ -430,7 +442,7 @@ class Engine:
         self._set(progress=100, eta=0)
         prune_cache()
 
-    def _play(self, cast, video, vtt, title):
+    def _play(self, cast, video, vtt, title, start=0):
         cast.wait(timeout=15)
         host = cast.cast_info.host
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -444,6 +456,7 @@ class Engine:
         base = f"http://{ip}:{self._server.server_port}"
         mc = cast.media_controller
         mc.play_media(f"{base}/video.mp4?{tag}", "video/mp4", title=title,
+                      current_time=start or None,
                       subtitles=f"{base}/subs.vtt?{tag}" if vtt else None)
         mc.block_until_active(timeout=30)
         if vtt:
@@ -454,6 +467,7 @@ class Engine:
     def _finish(self, error):
         self._cast = None
         self._keep_awake(False)
+        self._resumed_from = 0
         self._set(screen="drop", error=error, player=None, progress=0, eta=None)
 
     # ---- controls
@@ -464,6 +478,7 @@ class Engine:
             mc.pause() if mc.status.player_state == "PLAYING" else mc.play()
 
     def seek(self, seconds):
+        self._resumed_from = 0
         if self._cast:
             dur = self._cast.media_controller.status.duration or seconds
             self._cast.media_controller.seek(max(0, min(float(seconds), dur - 1)))
@@ -473,6 +488,23 @@ class Engine:
             pos = self._cast.media_controller.status.adjusted_current_time or 0
             self.seek(pos + float(delta))
 
+    def restart(self):
+        self.seek(0)
+
+    def _save_position(self):
+        """Write the current position to disk now (on stop, switch or quit)."""
+        if not (self._cast and self._src):
+            return
+        try:
+            st = self._cast.media_controller.status
+            if st.duration and (st.adjusted_current_time or 0) > 1:
+                self._progress.update(self._src, st.adjusted_current_time, st.duration, force=True)
+        except Exception:
+            pass
+
+    def watch_info(self, path):
+        return self._progress.summary(path)
+
     def set_subs(self, on):
         if self._cast and self._s["has_subs"]:
             mc = self._cast.media_controller
@@ -480,6 +512,7 @@ class Engine:
             self._set(subs_on=bool(on))
 
     def stop(self):
+        self._save_position()
         if self._cast:
             try:
                 self._cast.media_controller.stop()
@@ -493,6 +526,7 @@ class Engine:
             self._proc.terminate()
 
     def shutdown(self):
+        self._save_position()
         self.cancel()
         if self._cast:
             try:

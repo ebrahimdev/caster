@@ -29,7 +29,10 @@ class Api:
 
     def videos(self, query=""):
         self._library.rescan(if_older_than=60)  # pick up new downloads
-        return self._library.videos(query or "")
+        res = self._library.videos(query or "")
+        for item in res["items"]:
+            item["watch"] = self._engine.watch_info(item["path"])
+        return res
 
     def refresh(self):
         self._library.rescan()
@@ -75,6 +78,9 @@ class Api:
 
     def set_subs(self, on):
         self._engine.set_subs(on)
+
+    def restart(self):
+        self._engine.restart()
 
     def stop(self):
         self._engine.stop()
