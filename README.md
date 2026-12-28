@@ -28,6 +28,8 @@ That's it.
   trailers under 5 minutes, tidies names like
   `Show.Name.S01E01.720p.HEVC.x265-GROUP` into "Show Name · S01E01".
 - **Full quality.** It sends the real video to the TV, not a blurry screen recording.
+- **Remembers where you stopped.** Reopen a video and it picks up where you left
+  off (with a Start over button). The list shows what's in progress and what you've watched.
 - **Controls.** Click-to-seek progress bar, pause, ±30 s, subtitles on/off.
   Space and arrow keys work too.
 - **Keeps your Mac awake** while you watch.
