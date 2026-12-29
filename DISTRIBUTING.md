@@ -23,7 +23,9 @@ Push a version tag and the workflow builds ffmpeg + the app on both, then attach
 `Caster-arm64.dmg` and `Caster-intel.dmg` to a draft release:
 
 ```bash
-# bump caster/__init__.py first
+# 1. bump caster/__init__.py
+# 2. add a "## x.y.z" section to CHANGELOG.md (it becomes the release notes;
+#    the build fails without it)
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
