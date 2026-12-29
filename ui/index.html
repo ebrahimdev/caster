@@ -160,6 +160,14 @@
   .update button { height: 32px; padding: 0 14px; border-radius: 8px; border: none; background: var(--accent);
     color: var(--accent-ink); font-size: 13px; font-weight: 700; flex: none; }
   .update button:disabled { opacity: .6; }
+  .ready { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .ready i { width: 10px; height: 10px; border-radius: 3px; background: #5C6170; flex: none; }
+  .jump { border-radius: 14px; background: #23252A; border: 1px solid #34373E; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 10px; }
+  .jump-t { font-size: 14px; font-weight: 700; }
+  .jump-b { font-size: 13px; line-height: 1.45; color: #B4B7BE; }
+  .jump-a { display: flex; gap: 8px; }
+  .jump-a button { flex: 1; height: 36px; font-size: 13px; padding: 0; }
 </style>
 </head>
 <body>
@@ -269,8 +277,17 @@
   <div>
     <input id="scrub" class="scrub" type="range" min="0" max="100" step="1" value="0" aria-label="Position in video">
     <div class="times"><span id="pos">0:00</span><span id="left">-0:00</span></div>
+    <div id="ready" class="ready" hidden><i aria-hidden="true"></i><span id="ready-text"></span></div>
   </div>
-  <div class="controls">
+  <div id="jump" class="jump" role="alertdialog" aria-labelledby="jump-t" hidden>
+    <div id="jump-t" class="jump-t"></div>
+    <div class="jump-b">Caster will start converting from there. It takes a few seconds, and the part before keeps its progress.</div>
+    <div class="jump-a">
+      <button id="jump-stay" class="secondary" type="button">Stay here</button>
+      <button id="jump-go" class="primary" type="button">Jump there</button>
+    </div>
+  </div>
+  <div id="controls" class="controls">
     <button id="back" class="ctl" type="button" aria-label="Back 30 seconds">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><span aria-hidden="true">30</span>
     </button>
@@ -346,17 +363,23 @@ function render(s) {
   if (screen === 'preparing' || screen === 'starting') {
     $('prep-title').textContent = s.title || '';
     $('prep-device').textContent = s.device ? 'Casting to ' + s.device : '';
-    const converting = screen === 'preparing' && /ready|Repackaging/.test(s.info || '');
-    $('prep-heading').textContent = screen === 'starting' ? 'Starting on your TV…' : (s.info || 'Checking the video…');
-    $('prep-text').hidden = !converting;
-    if (/Repackaging/.test(s.info || '')) $('prep-text').textContent = 'Quick repackage so your TV can read the file. This only happens once per video.';
-    else $('prep-text').textContent = 'Your TV can’t play this format, so Caster is converting it. This only happens once per video.';
+    const info = s.info || '';
+    const quick = screen === 'preparing' && info === 'Starting quickly';
+    const slow = info === 'Getting it ready first';
+    const converting = screen === 'preparing' && (slow || /ready|Repackaging/.test(info)) && !quick;
+    $('prep-heading').textContent = (screen === 'starting' || quick) ? 'Starting on your TV…' : (info || 'Checking the video…');
+    $('prep-text').hidden = !(converting || quick);
+    $('prep-text').textContent = quick ? 'Caster converts this video as it plays, so you don’t wait for the whole thing.'
+      : slow ? 'This Mac converts this video a little slower than it plays, so Caster finishes converting before starting. That way it won’t pause mid-movie.'
+      : /Repackaging/.test(info) ? 'Quick repackage so your TV can read the file. This only happens once per video.'
+      : 'Your TV can’t play this format, so Caster is converting it. This only happens once per video.';
     const bar = $('prep-bar');
-    bar.classList.toggle('indeterminate', !converting);
-    bar.firstElementChild.style.width = converting ? s.progress + '%' : '';
-    bar.setAttribute('aria-valuenow', converting ? s.progress : 0);
-    $('prep-pct').textContent = converting ? s.progress + '%' : '';
-    $('prep-eta').textContent = converting ? eta(s.eta) : '';
+    const showPct = converting || quick;
+    bar.classList.toggle('indeterminate', !showPct);
+    bar.firstElementChild.style.width = showPct ? s.progress + '%' : '';
+    bar.setAttribute('aria-valuenow', showPct ? s.progress : 0);
+    $('prep-pct').textContent = quick ? (s.progress >= 50 ? 'Almost ready' : 'Getting the first seconds ready') : converting ? s.progress + '%' : '';
+    $('prep-eta').textContent = quick ? 'Plays in a few seconds' : converting ? eta(s.eta) : '';
   }
   if (screen === 'playing') {
     const playing = s.player === 'PLAYING' || s.player === 'BUFFERING';
@@ -372,7 +395,15 @@ function render(s) {
     }
     const pos = dragging ? Number(scrub.value) : s.pos;
     const pct = (s.dur ? Math.min(100, pos / s.dur * 100) : 0).toFixed(2) + '%';
-    scrub.style.background = `linear-gradient(to right, var(--accent) ${pct}, #3A3D44 ${pct})`;
+    const streaming = s.stream && !s.stream_done;
+    const ready = streaming ? Math.max(s.pos || 0, s.ready_upto || 0) : s.dur;   // real playhead, not the dragged one
+    const rpct = (s.dur ? Math.min(100, ready / s.dur * 100) : 0).toFixed(2) + '%';
+    scrub.style.background = streaming
+      ? `linear-gradient(to right, var(--accent) ${pct}, #5C6170 ${pct}, #5C6170 ${rpct}, #2E3137 ${rpct})`
+      : `linear-gradient(to right, var(--accent) ${pct}, #3A3D44 ${pct})`;
+    $('ready').hidden = !s.stream;
+    $('ready-text').textContent = !s.stream ? '' : s.stream_done ? 'Fully converted. Saved for next time.'
+      : 'Ready up to ' + fmt(ready) + (s.stream_left ? ' · the rest in about ' + Math.max(1, Math.round(s.stream_left / 60)) + ' min' : '');
     scrub.setAttribute('aria-valuetext', fmt(pos) + ' of ' + fmt(s.dur));
     $('pos').textContent = fmt(pos);
     $('left').textContent = '-' + fmt((s.dur || 0) - pos);
@@ -534,7 +565,8 @@ function renderMini(s) {
   let sub;
   if (s.screen === 'starting') sub = 'Starting on ' + tv;
   else if (prep) sub = 'Getting ready for ' + tv + (s.progress > 0 && s.eta != null ? ' · ' + eta(s.eta).replace('About', 'about').replace('Less', 'less') : '');
-  else sub = (paused ? 'Paused' : 'Playing') + ' on ' + tv + ' · ' + fmt(s.pos) + ' / ' + fmt(s.dur);
+  else sub = (paused ? 'Paused' : 'Playing') + ' on ' + tv + ' · ' + fmt(s.pos) + ' / ' + fmt(s.dur)
+    + (s.stream && !s.stream_done ? ' · converting' : '');
   $('mini-sub').textContent = sub;
   $('mini-sub').style.color = prep ? '#8AB4FF' : '';
   $('mini-eq').hidden = prep; $('mini-spin').hidden = !prep;
@@ -601,13 +633,36 @@ $('cancel').onclick = () => api && api.cancel();
 $('stop').onclick = () => api && api.stop();
 $('toggle').onclick = () => api && api.toggle();
 $('back').onclick = () => api && api.skip(-30);
-$('fwd').onclick = () => api && api.skip(30);
+$('fwd').onclick = () => api && goTo((state.pos || 0) + 30);
+
+// ---------- jumping past what's converted
+let jumpTo = null;
+function notReady(t) { return state.stream && !state.stream_done && t > (state.ready_upto || 0) + 2; }
+function goTo(t) {
+  t = Math.max(0, Math.min(t, (state.dur || t) - 1));
+  if (notReady(t)) { askJump(t); return; }
+  api.seek(t);
+}
+function askJump(t) {
+  jumpTo = t;
+  $('jump-t').textContent = `Jump to ${fmt(t)}? That part isn’t ready yet.`;
+  $('jump').hidden = false; $('controls').hidden = true;
+  $('jump-go').focus();
+}
+function closeJump() { jumpTo = null; $('jump').hidden = true; $('controls').hidden = false; dragging = false; }
+$('jump-stay').onclick = closeJump;
+$('jump-go').onclick = () => { const t = jumpTo; closeJump(); if (t != null) api.seek(t); };
 $('start-over').onclick = () => api && api.restart();
 $('subs').onclick = () => api && api.set_subs(!state.subs_on);
 $('device').onchange = (e) => api && api.select_device(e.target.value).then(() => api.devices().then(renderDevices));
 const scrub = $('scrub');
 scrub.addEventListener('input', () => { dragging = true; render(state); });
-scrub.addEventListener('change', () => { api && api.seek(Number(scrub.value)); setTimeout(() => { dragging = false; }, 800); });
+scrub.addEventListener('change', () => {
+  if (!api) return;
+  const t = Number(scrub.value);
+  if (notReady(t)) { askJump(t); return; }   // stays "dragging" so the thumb waits at the spot
+  api.seek(t); setTimeout(() => { dragging = false; }, 800);
+});
 
 const dz = $('dropzone');
 ['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, () => dz.classList.add('over')));
@@ -617,9 +672,10 @@ const dz = $('dropzone');
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('switch').hidden) { closeSwitch(); return; }
+  if (e.key === 'Escape' && !$('jump').hidden) { closeJump(); return; }
   if (view !== 'player' || state.screen !== 'playing' || !api || e.target === scrub) return;
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); api.toggle(); }
-  else if (e.key === 'ArrowRight') api.skip(30);
+  else if (e.key === 'ArrowRight') goTo((state.pos || 0) + 30);
   else if (e.key === 'ArrowLeft') api.skip(-30);
 });
 </script>

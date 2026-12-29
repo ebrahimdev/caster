@@ -35,9 +35,10 @@ That's it.
 
 ## What it handles for you
 
-- **Any file.** MKV, MP4, AVI, MOV, WebM… If your TV can't play the video or audio
-  (HEVC/x265, Dolby Digital Plus, DTS…), Caster converts it once using your Mac's
-  hardware encoder (typically 10–15× faster than real time), then remembers it.
+- **Any file, starts in seconds.** MKV, MP4, AVI, MOV, WebM… If your TV can't play the
+  video (HEVC/x265, Dolby Digital Plus, DTS…), Caster converts it *while it plays*
+  using your Mac's hardware encoder, so it starts in seconds, then keeps the
+  result so the next play is instant.
 - **Subtitles, automatically.** Picks your language (or English), even from files
   with dozens of unlabeled tracks.
 - **Smart library.** Newest first, searches inside subfolders, tidies names like

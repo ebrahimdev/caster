@@ -19,6 +19,7 @@ import pychromecast
 
 from caster.library import pretty_title
 from caster.progress import Progress
+from caster.stream import SEG, Stream
 
 # ---------------------------------------------------------------- paths
 
@@ -39,6 +40,7 @@ FFMPEG = _find_bin("ffmpeg")
 FFPROBE = _find_bin("ffprobe")
 CACHE_DIR = os.path.expanduser("~/Library/Caches/Caster")
 KEEP_CACHED = 3  # converted videos to keep around for instant replays
+MIN_STREAM_SPEED = 1.2  # converting slower than this (x real time) would stall: convert first
 
 # ---------------------------------------------------------------- media rules
 
@@ -164,7 +166,9 @@ def extract_subtitles(path, candidates, guess_english, out_vtt):
     return out_vtt if best else None
 
 
-def prune_cache():
+def prune_cache(startup=False):
+    """Keep the cache small. Chunk folders are only swept at startup: the current
+    video may still be playing from its chunks."""
     try:
         files = [os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR)]
     except FileNotFoundError:
@@ -172,6 +176,8 @@ def prune_cache():
     for f in files:
         if f.endswith(".part"):
             os.remove(f)
+        elif startup and f.endswith("-hls") and os.path.isdir(f):
+            shutil.rmtree(f, ignore_errors=True)
     videos = sorted((f for f in files if f.endswith(".mp4")),
                     key=os.path.getmtime, reverse=True)
     for f in videos[KEEP_CACHED:]:
@@ -202,7 +208,25 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self._serve(True)
 
     def _serve(self, body):
-        entry = self.server.files.get(self.path.split("?")[0])
+        path = self.path.split("?")[0]
+        stream = getattr(self.server, "stream", None)
+        if stream and path.startswith("/hls/"):
+            name = path[5:]
+            if name == "playlist.m3u8":
+                entry = (stream.playlist, "application/vnd.apple.mpegurl")
+            elif name.startswith("seg_") and name.endswith(".ts"):
+                try:
+                    i = int(name[4:-3])
+                except ValueError:
+                    i = -1
+                if not stream.ensure(i):
+                    self.send_error(404)
+                    return
+                entry = (stream.seg_path(i), "video/mp2t")
+            else:
+                entry = None
+        else:
+            entry = self.server.files.get(path)
         if not entry or not os.path.exists(entry[0]):
             self.send_error(404)
             return
@@ -261,6 +285,7 @@ class Engine:
         self._cast = None         # connected Chromecast
         self._proc = None         # running ffmpeg
         self._session = 0         # bumps on every new video / cancel; stale threads go quiet
+        self._stream = None       # convert-while-playing chunks for the current video
         self._awake = None
         self._seen_active = False
         self._progress = Progress()
@@ -271,7 +296,7 @@ class Engine:
                    "progress": 0, "eta": None, "has_subs": False, "subs_on": True,
                    "player": None, "pos": 0, "dur": 0}
         os.makedirs(CACHE_DIR, exist_ok=True)
-        prune_cache()
+        prune_cache(startup=True)
 
         self._server = _Server(("0.0.0.0", 0), _Handler)
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
@@ -308,11 +333,20 @@ class Engine:
             s["device"] = cast.cast_info.friendly_name if cast else None
             s["resumed_from"] = self._resumed_from
             s["src"] = self._src if s["screen"] != "drop" else None
+            stream = self._stream
+        if stream and s["screen"] != "drop":
+            s["stream"] = True
+            s["stream_done"] = stream.complete()
+            s["stream_left"] = stream.remaining_seconds()
+        else:
+            s["stream"] = False
         if s["screen"] == "playing" and self._cast:
             st = self._cast.media_controller.status
             s["player"] = st.player_state
             s["pos"] = st.adjusted_current_time or 0
             s["dur"] = st.duration or s["dur"]
+            if stream:
+                s["ready_upto"] = s["dur"] if s["stream_done"] else stream.ready_from(s["pos"])
             if st.player_state in ("PLAYING", "BUFFERING", "PAUSED"):
                 self._seen_active = True
                 if s["pos"] > 1 and s["dur"]:
@@ -378,6 +412,13 @@ class Engine:
                 pass
         self._cast = None
         self._resumed_from = 0
+        self._close_stream()
+
+    def _close_stream(self):
+        if self._stream:
+            self._stream.close()
+            self._stream = None
+            self._server.stream = None
 
     def _prepare_and_play(self, path, cast, title, token):
         try:
@@ -396,24 +437,93 @@ class Engine:
                     extract_subtitles(path, cands, guess, vtt)
             vtt = vtt if os.path.exists(vtt) else None
 
+            cached = base + ".mp4"
             if plan["direct"]:
-                video = path
+                video, hls = path, False
+            elif os.path.exists(cached):
+                video, hls = cached, False
+                os.utime(cached)  # mark as recently used for the cache
+            elif plan["video_copy"]:
+                # only the audio/container needs fixing: a quick full repackage
+                self._convert(path, cached, media, plan, token)
+                video, hls = cached, False
             else:
-                video = base + ".mp4"
-                if not os.path.exists(video):
-                    self._convert(path, video, media, plan, token)
-                os.utime(video)  # mark as recently used for the cache
+                # the slow case: convert while playing
+                video, hls = self._start_stream(path, base, media, plan, token)
             if not self._alive(token):
                 raise _Cancelled()
 
             self._set(token, screen="starting", info="Starting on your TV…", has_subs=bool(vtt),
                       dur=media["duration"])
-            self._play(cast, video, vtt, title, self._resumed_from, token)
+            self._play(cast, video, vtt, title, self._resumed_from, token, hls=hls)
             self._set(token, screen="playing", info=None)
+            if hls:
+                self._finish_stream_later(base + ".mp4", token)
         except _Cancelled:
             pass  # switched to another video or cancelled; that path already updated the UI
         except Exception as e:  # show the problem instead of crashing
             self._finish(str(e) or "Something went wrong.", token)
+
+    def _encode_args(self, plan):
+        h = plan["height"]
+        rate = "8M" if h > 720 else "5M" if h > 480 else "3M"
+        vargs = ["-c:v", "h264_videotoolbox", "-b:v", rate, "-maxrate", rate,
+                 "-profile:v", "high", "-pix_fmt", "yuv420p",
+                 # fit inside 1920x1080 (older Chromecasts' limit), keep shape, even sizes
+                 "-vf", "scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease"
+                        ":force_divisible_by=2"]
+        aargs = ["-c:a", "copy"] if plan["audio_copy"] else ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+        return vargs, aargs
+
+    def _start_stream(self, path, base, media, plan, token):
+        """Start converting in chunks. Returns (what to play, is_hls)."""
+        vargs, aargs = self._encode_args(plan)
+        # TS chunks can't carry every audio codec Chromecast reads; AAC always works
+        aargs = ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
+        stream = Stream(FFMPEG, path, base + "-hls", media["duration"], vargs, aargs)
+        self._stream = stream
+        self._server.stream = stream
+        first = int(self._resumed_from // SEG)
+        self._set(token, info="Starting quickly", progress=0, eta=None)
+        t0 = time.time()
+        stream.start(first)
+        for k, i in enumerate((first, min(first + 1, stream.n - 1))):
+            while not stream.has(i):
+                if not self._alive(token):
+                    raise _Cancelled()
+                if stream.failed:
+                    raise RuntimeError("Couldn't convert this video. " + stream.failed)
+                time.sleep(0.1)
+            self._set(token, progress=50 * (k + 1))
+        made = 2 * SEG
+        speed = made / max(0.1, time.time() - t0)
+        if speed >= MIN_STREAM_SPEED or stream.speed >= MIN_STREAM_SPEED:
+            return f"/hls/playlist.m3u8", True
+        # This Mac converts slower than the video plays: finish first so it never stalls.
+        self._set(token, info="Getting it ready first", progress=0)
+        while not stream.complete():
+            if not self._alive(token):
+                raise _Cancelled()
+            if stream.failed:
+                raise RuntimeError("Couldn't convert this video. " + stream.failed)
+            left = stream.remaining_seconds()
+            self._set(token, progress=int(stream.produced() * 100 / stream.n), eta=left)
+            time.sleep(0.5)
+        if not stream.finalize(base + ".mp4"):
+            raise RuntimeError("Couldn't finish converting this video.")
+        self._close_stream()
+        return base + ".mp4", False
+
+    def _finish_stream_later(self, mp4, token):
+        """Once every chunk exists, join them into one file so the next play is instant."""
+        def run():
+            while self._alive(token) and self._stream:
+                if self._stream.complete():
+                    self._stream.finalize(mp4)
+                    prune_cache()
+                    return
+                time.sleep(3)
+        threading.Thread(target=run, daemon=True).start()
 
     def _convert(self, src, dst, media, plan, token):
         v_label = "copy" if plan["video_copy"] else "convert"
@@ -470,7 +580,7 @@ class Engine:
         self._set(token, progress=100, eta=0)
         prune_cache()
 
-    def _play(self, cast, video, vtt, title, start=0, token=None):
+    def _play(self, cast, video, vtt, title, start=0, token=None, hls=False):
         cast.wait(timeout=15)
         if token is not None and not self._alive(token):
             raise _Cancelled()
@@ -480,14 +590,20 @@ class Engine:
         ip = s.getsockname()[0]
         s.close()
         tag = str(int(time.time()))
-        self._server.files = {"/video.mp4": (video, "video/mp4")}
+        self._server.files = {} if hls else {"/video.mp4": (video, "video/mp4")}
         if vtt:
             self._server.files["/subs.vtt"] = (vtt, "text/vtt")
         base = f"http://{ip}:{self._server.server_port}"
         mc = cast.media_controller
-        mc.play_media(f"{base}/video.mp4?{tag}", "video/mp4", title=title,
-                      current_time=start or None,
-                      subtitles=f"{base}/subs.vtt?{tag}" if vtt else None)
+        if hls:
+            mc.play_media(f"{base}/hls/playlist.m3u8", "application/x-mpegURL", title=title,
+                          current_time=start or None,
+                          subtitles=f"{base}/subs.vtt?{tag}" if vtt else None,
+                          media_info={"hlsSegmentFormat": "ts", "hlsVideoSegmentFormat": "mpeg2_ts"})
+        else:
+            mc.play_media(f"{base}/video.mp4?{tag}", "video/mp4", title=title,
+                          current_time=start or None,
+                          subtitles=f"{base}/subs.vtt?{tag}" if vtt else None)
         mc.block_until_active(timeout=30)
         if vtt:
             mc.enable_subtitle(1)
@@ -501,6 +617,7 @@ class Engine:
         if token is not None and not self._alive(token):
             return
         self._cast = None
+        self._close_stream()
         self._keep_awake(False)
         self._resumed_from = 0
         self._set(screen="drop", error=error, player=None, progress=0, eta=None)
@@ -514,6 +631,10 @@ class Engine:
 
     def seek(self, seconds):
         self._resumed_from = 0
+        if self._stream and not self._stream.complete():
+            i = int(max(0, float(seconds)) // SEG)
+            if not self._stream.has(i):
+                self._stream.start(i)   # get that part converting right away
         if self._cast:
             dur = self._cast.media_controller.status.duration or seconds
             self._cast.media_controller.seek(max(0, min(float(seconds), dur - 1)))
