@@ -19,7 +19,7 @@
 >
 > From then on, Caster opens like any other app.
 
-<p align="center"><img src="assets/screenshot.jpg" width="400" alt="Caster window listing recent videos, with Living Room TV ready to cast"></p>
+<p align="center"><img src="assets/screenshot.png" width="620" alt="Caster window listing recent videos with watch progress, and Living Room TV ready to cast"></p>
 
 ---
 
