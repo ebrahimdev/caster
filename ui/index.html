@@ -168,6 +168,12 @@
   .jump-b { font-size: 13px; line-height: 1.45; color: #B4B7BE; }
   .jump-a { display: flex; gap: 8px; }
   .jump-a button { flex: 1; height: 36px; font-size: 13px; padding: 0; }
+  .shortbar { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 10px 8px;
+    border: none; border-top: 1px solid var(--line); background: none; border-radius: 0; text-align: left;
+    font-size: 13px; font-weight: 600; color: #C9CCD2; }
+  .shortbar span { font-weight: 500; color: var(--faint); }
+  .shortbar:hover { color: #fff; }
+  .shortbar svg { transition: transform .15s; }
 </style>
 </head>
 <body>
@@ -348,6 +354,10 @@ function show() {
 }
 
 function render(s) {
+  if (wanted) {
+    if (Date.now() > wanted.until || s.player === wanted.player || s.screen !== 'playing') wanted = null;
+    else s = { ...s, player: wanted.player };
+  }
   state = s;
   const screen = s.screen;
   if (s.src && s.src !== lastSrc) view = 'player';       // a video was just picked: show it
@@ -448,7 +458,9 @@ function when(t) {
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 let lastList = '';
+let shortOpen = false, lastRes = null;   // short videos start folded away
 function renderVideos(res) {
+  lastRes = res;
   const list = $('list');
   let html;
   if (!res.items.length) {
@@ -456,7 +468,7 @@ function renderVideos(res) {
       : query ? 'No videos match “' + esc(query) + '”.'
       : 'No videos found yet.<br>Drop one here, or add a folder where you keep them.'}</div>`;
   } else {
-    html = res.items.map((v, i) => {
+    const row = (v, i) => {
       const w = v.watch || {};
       const started = !w.watched && w.fraction > 0.01;
       const isNow = active() && v.path === state.src;
@@ -481,7 +493,23 @@ function renderVideos(res) {
         </span>
         <span class="when">${when(v.added)}</span>
       </button>`;
-    }).join('');
+    };
+    const SHORT = 5 * 60;
+    const all = res.items.map((v, i) => [v, i]);
+    if (query) {
+      html = all.map(([v, i]) => row(v, i)).join('');          // searching: show every match
+    } else {
+      const long = all.filter(([v]) => v.duration >= SHORT);
+      const short = all.filter(([v]) => v.duration < SHORT);
+      html = long.map(([v, i]) => row(v, i)).join('');
+      if (short.length) {
+        html += `<button id="shortbar" class="shortbar" type="button" aria-expanded="${shortOpen}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(${shortOpen ? 90 : 0}deg)"><path d="M9 6l6 6-6 6"/></svg>
+          Short videos <span>· ${short.length} under 5 min</span></button>`;
+        if (shortOpen) html += short.map(([v, i]) => row(v, i)).join('');
+      }
+      if (!long.length && !short.length) html = '';
+    }
   }
   if (html !== lastList) {
     items = res.items;
@@ -494,6 +522,8 @@ function renderVideos(res) {
       b.setAttribute('aria-label', `Play ${v.title} ${v.extras.join(' ')}, ${fmt(v.duration)}${st}`);
       b.onclick = () => pick(v);
     });
+    const bar = $('shortbar');
+    if (bar) bar.onclick = () => { shortOpen = !shortOpen; lastList = ''; renderVideos(lastRes); };
   }
 }
 async function loadVideos() {
@@ -581,7 +611,7 @@ function renderMini(s) {
 }
 $('mini-open').onclick = () => go('player');
 $('mini-up').onclick = () => go('player');
-$('mini-toggle').onclick = () => api && api.toggle();
+$('mini-toggle').onclick = togglePlay;
 document.querySelectorAll('[data-home]').forEach((b) => { b.onclick = () => go('home'); });
 
 async function tick() {
@@ -631,9 +661,20 @@ $('add-folder').onclick = async () => { await api.add_folder(); loadFolders(); }
 $('choose').onclick = () => api && api.choose_file();
 $('cancel').onclick = () => api && api.cancel();
 $('stop').onclick = () => api && api.stop();
-$('toggle').onclick = () => api && api.toggle();
+$('toggle').onclick = togglePlay;
 $('back').onclick = () => api && api.skip(-30);
 $('fwd').onclick = () => api && goTo((state.pos || 0) + 30);
+
+// ---------- pause / play: flip the button right away, the TV catches up a moment later
+let wanted = null;   // { player, until }: what was just clicked, held until the TV agrees
+function togglePlay() {
+  if (!api) return;
+  const playing = state.player === 'PLAYING' || state.player === 'BUFFERING';
+  const next = playing ? 'PAUSED' : 'PLAYING';
+  render({ ...state, player: next });
+  wanted = { player: next, until: Date.now() + 4000 };   // set after the redraw so it isn't cleared by it
+  api.toggle();
+}
 
 // ---------- jumping past what's converted
 let jumpTo = null;
@@ -674,7 +715,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('switch').hidden) { closeSwitch(); return; }
   if (e.key === 'Escape' && !$('jump').hidden) { closeJump(); return; }
   if (view !== 'player' || state.screen !== 'playing' || !api || e.target === scrub) return;
-  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); api.toggle(); }
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'ArrowRight') goTo((state.pos || 0) + 30);
   else if (e.key === 'ArrowLeft') api.skip(-30);
 });

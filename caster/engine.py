@@ -288,6 +288,7 @@ class Engine:
         self._proc = None         # running ffmpeg
         self._session = 0         # bumps on every new video / cancel; stale threads go quiet
         self._stream = None       # convert-while-playing chunks for the current video
+        self._pending = (None, 0) # pause/play just requested, shown until the TV confirms
         self._awake = None
         self._seen_active = False
         self._progress = Progress()
@@ -363,6 +364,11 @@ class Engine:
         if s["screen"] == "playing" and self._cast:
             st = self._cast.status()
             s["player"] = st.player_state
+            want, _ = self._pending_player()
+            if want and st.player_state != want:
+                s["player"] = want                  # instant feedback while the TV catches up
+            elif want:
+                self._pending = (None, 0)          # the TV confirmed
             s["pos"] = st.adjusted_current_time or 0
             s["dur"] = st.duration or s["dur"]
             if stream:
@@ -652,9 +658,21 @@ class Engine:
     # ---- controls
 
     def toggle(self):
+        """Pause or resume. Shows the new state right away; the TV confirms a moment later."""
         if self._cast:
             dev = self._cast
-            dev.pause() if dev.status().player_state == "PLAYING" else dev.resume()
+            shown = self._pending_player()[0] or dev.status().player_state
+            if shown in ("PLAYING", "BUFFERING"):   # loading counts as playing: pause means pause
+                dev.pause()
+                self._pending = ("PAUSED", time.time())
+            else:
+                dev.resume()
+                self._pending = ("PLAYING", time.time())
+
+    def _pending_player(self):
+        """The state we just asked for, until the TV catches up (at most a few seconds)."""
+        want, at = self._pending
+        return (want, at) if want and time.time() - at < 4 else (None, 0)
 
     def seek(self, seconds):
         self._resumed_from = 0

@@ -3,6 +3,18 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
+## 0.2.1
+
+### Changed
+- **Short videos tucked away.** Videos under 5 minutes (trailers, samples, screen
+  recordings) now sit in a "Short videos" section at the bottom of your list, closed by
+  default. Click it to see them. Searching still finds everything.
+
+### Fixed
+- **Pause responds instantly.** The pause/play button flips the moment you click it,
+  instead of waiting for the TV. Pausing while a video was still loading did nothing
+  before; now it pauses.
+
 ## 0.2.0
 
 ### New
