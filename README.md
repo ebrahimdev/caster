@@ -6,7 +6,18 @@
 <p align="center">
   <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.zip"><b>Download for Apple Silicon</b></a> ·
   <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.zip"><b>Download for Intel Mac</b></a>
+  <br><sub>Not sure which? Apple menu → About This Mac. "Chip: Apple M…" = Apple Silicon. "Processor: Intel" = Intel.</sub>
 </p>
+
+> [!IMPORTANT]
+> **Opening Caster the first time** (takes 30 seconds, only once)
+>
+> 1. Drag **Caster** from your Downloads into your **Applications** folder, then open it.
+> 2. macOS will say *"Apple could not verify Caster…"*. That's because Caster is free and not registered with Apple yet. Click **Done**.
+> 3. Open **System Settings → Privacy & Security**, scroll to the bottom, and click **Open Anyway** next to *"Caster was blocked"*. Confirm with your password or Touch ID.
+> 4. When Caster asks, **Allow** it to find devices on your network and to accept incoming connections. That's how your TV gets the video.
+>
+> From then on, Caster opens like any other app.
 
 <p align="center"><img src="assets/screenshot.jpg" width="400" alt="Caster window listing recent videos, with Living Room TV ready to cast"></p>
 
@@ -47,11 +58,7 @@ Get the latest zip from [Releases](../../releases): `arm64` for Apple Silicon Ma
 (M1 and newer), `intel` for older ones. Your browser unzips it to **Caster.app**;
 drag that into your **Applications** folder.
 
-**First launch:** Caster isn't signed with an Apple Developer ID yet, so macOS will
-say it can't verify it. Click **Done**, open **System Settings → Privacy & Security**,
-scroll down, and click **Open Anyway** (you only do this once). When asked, allow Caster to find
-devices on your local network and to accept incoming connections: that's how your
-TV fetches the video from your Mac.
+**First launch:** see *Opening Caster the first time* at the top of this page.
 
 ## Run from source
 
