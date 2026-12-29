@@ -98,7 +98,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Write release notes from CHANGELOG.md
-        run: scripts/release_notes.sh "${GITHUB_REF_NAME}" > notes.md
+        run: |
+          scripts/release_notes.sh "${GITHUB_REF_NAME}" > notes.md
+          echo "RELEASE_NAME=Caster ${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           path: downloads
@@ -106,6 +108,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
-          name: Caster ${{ github.ref_name }}
+          name: ${{ env.RELEASE_NAME }}
           body_path: notes.md
           files: downloads/*.dmg
