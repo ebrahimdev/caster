@@ -1,4 +1,4 @@
-name: Build one Mac zip (manual)
+name: Build one Mac DMG (manual)
 
 # Run from the Actions tab (or `gh workflow run`) when a release build couldn't
 # get a machine. Pick a different runner pool if one is busy.
@@ -42,14 +42,14 @@ jobs:
           brew install nasm || true
           scripts/build_ffmpeg.sh
 
-      - name: Build app and zip
+      - name: Build app and DMG
         run: |
           python -m venv .venv
           .venv/bin/pip install -r requirements.txt
-          scripts/build_app.sh zip
+          scripts/build_app.sh dmg
           file dist/Caster.app/Contents/MacOS/Caster
 
       - uses: actions/upload-artifact@v4
         with:
-          name: zip-${{ inputs.label }}-${{ inputs.runner }}
-          path: dist/*.zip
+          name: dmg-${{ inputs.label }}-${{ inputs.runner }}
+          path: dist/*.dmg

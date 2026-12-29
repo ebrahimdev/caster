@@ -61,13 +61,13 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
           rm cert.p12
 
-      - name: Build app and zip
+      - name: Build app and DMG
         env:
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
         run: |
           if [ -z "$CODESIGN_IDENTITY" ]; then unset CODESIGN_IDENTITY; fi
-          scripts/build_app.sh zip
-          ls dist/*.zip
+          scripts/build_app.sh dmg
+          ls dist/*.dmg
 
       - name: Notarize
         if: env.HAS_NOTARY == 'true'
@@ -76,17 +76,15 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
-          ZIP=$(ls dist/*.zip)
-          xcrun notarytool submit "$ZIP" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+          DMG=$(ls dist/*.dmg)
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_PASSWORD" --wait
-          # a zip can't be stapled: staple the app, then zip it again
-          xcrun stapler staple dist/Caster.app
-          rm "$ZIP" && ditto -c -k --sequesterRsrc --keepParent dist/Caster.app "$ZIP"
+          xcrun stapler staple "$DMG"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: zip-${{ matrix.label }}
-          path: dist/*.zip
+          name: dmg-${{ matrix.label }}
+          path: dist/*.dmg
 
   release:
     needs: build
@@ -101,4 +99,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
-          files: downloads/*.zip
+          files: downloads/*.dmg

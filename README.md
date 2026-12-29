@@ -4,15 +4,15 @@
 <p align="center"><b>Play any video from your Mac on your TV. Free. No limits, no account, no setup.</b></p>
 
 <p align="center">
-  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.zip"><b>Download for Apple Silicon</b></a> ·
-  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.zip"><b>Download for Intel Mac</b></a>
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.dmg"><b>Download for Apple Silicon</b></a> ·
+  <a href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.dmg"><b>Download for Intel Mac</b></a>
   <br><sub>Not sure which? Apple menu → About This Mac. "Chip: Apple M…" = Apple Silicon. "Processor: Intel" = Intel.</sub>
 </p>
 
 > [!IMPORTANT]
 > **Opening Caster the first time** (takes 30 seconds, only once)
 >
-> 1. Drag **Caster** from your Downloads into your **Applications** folder, then open it.
+> 1. Open the downloaded file and drag **Caster** onto **Applications**. Then open Caster from your Applications folder.
 > 2. macOS will say *"Apple could not verify Caster…"*. That's because Caster is free and not registered with Apple yet. Click **Done**.
 > 3. Open **System Settings → Privacy & Security**, scroll to the bottom, and click **Open Anyway** next to *"Caster was blocked"*. Confirm with your password or Touch ID.
 > 4. When Caster asks, **Allow** it to find devices on your network and to accept incoming connections. That's how your TV gets the video.
@@ -54,9 +54,8 @@ Works with Chromecast (all generations), Google TV and TVs with Chromecast built
 
 ## Download
 
-Get the latest zip from [Releases](../../releases): `arm64` for Apple Silicon Macs
-(M1 and newer), `intel` for older ones. Your browser unzips it to **Caster.app**;
-drag that into your **Applications** folder.
+Get the latest DMG from [Releases](../../releases): `arm64` for Apple Silicon Macs
+(M1 and newer), `intel` for older ones. Open it and drag Caster onto Applications.
 
 **First launch:** see *Opening Caster the first time* at the top of this page.
 
@@ -71,7 +70,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ```bash
 scripts/build_ffmpeg.sh            # once (~10 min): self-contained LGPL ffmpeg
-scripts/build_app.sh zip           # → dist/Caster.app and dist/Caster-<arch>.zip
+scripts/build_app.sh dmg           # → dist/Caster.app and dist/Caster-<arch>.dmg
 ```
 
 See [DISTRIBUTING.md](DISTRIBUTING.md) for signing, notarization and releases.

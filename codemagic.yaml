@@ -18,11 +18,11 @@ workflows:
         script: |
           if [ ! -x vendor/ffmpeg/bin/ffmpeg ]; then scripts/build_ffmpeg.sh; fi
           file vendor/ffmpeg/bin/ffmpeg
-      - name: Build app and zip
+      - name: Build app and DMG
         script: |
           python3.13 -m venv .venv
           .venv/bin/pip install -r requirements.txt
-          scripts/build_app.sh zip
+          scripts/build_app.sh dmg
           file dist/Caster.app/Contents/MacOS/Caster
     artifacts:
-      - dist/*.zip
+      - dist/*.dmg

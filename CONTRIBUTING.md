@@ -38,7 +38,7 @@ you've built the bundled one with `scripts/build_ffmpeg.sh`.
 | `caster/progress.py` | Remembering where you stopped |
 | `caster/app.py` | The window and the functions the page can call |
 | `ui/index.html` | The whole interface (plain HTML/CSS/JS) |
-| `scripts/` | Building ffmpeg, the app and the download zip |
+| `scripts/` | Building ffmpeg, the app and the download DMG |
 
 ## Pull requests
 
