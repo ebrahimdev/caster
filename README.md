@@ -28,7 +28,7 @@ you set up a media server. VLC is free but often stutters and drops subtitles on
 Chromecast. Caster does one thing well:
 
 1. Open Caster. It already shows the newest videos in your **Downloads** folder
-   (and any other folders you add), real episodes and movies only.
+   (and any other folders you add), newest first.
 2. Click one. It plays on your TV.
 
 That's it.
@@ -40,14 +40,15 @@ That's it.
   hardware encoder (typically 10–15× faster than real time), then remembers it.
 - **Subtitles, automatically.** Picks your language (or English), even from files
   with dozens of unlabeled tracks.
-- **Smart library.** Newest first, searches inside subfolders, hides samples and
-  trailers under 5 minutes, tidies names like
+- **Smart library.** Newest first, searches inside subfolders, tidies names like
   `Show.Name.S01E01.720p.HEVC.x265-GROUP` into "Show Name · S01E01".
 - **Full quality.** It sends the real video to the TV, not a blurry screen recording.
 - **Remembers where you stopped.** Reopen a video and it picks up where you left
   off (with a Start over button). The list shows what's in progress and what you've watched.
 - **Controls.** Click-to-seek progress bar, pause, ±30 s, subtitles on/off.
   Space and arrow keys work too.
+- **Browse while you watch.** Go back to your videos while one plays or converts, and switch with one click.
+- **Updates itself.** When a new version is out, Caster offers to update and restarts in seconds.
 - **Keeps your Mac awake** while you watch.
 
 Works with Chromecast (all generations), Google TV and TVs with Chromecast built in.

@@ -1,4 +1,4 @@
-"""Find the user's videos: newest first, real movies/episodes only (>= 5 min)."""
+"""Find the user's videos in their chosen folders, newest first."""
 import json
 import os
 import re
@@ -77,7 +77,7 @@ class Library:
         settings = _load(SETTINGS, {})
         default = [os.path.expanduser("~/Downloads")]
         self._folders = [f for f in settings.get("folders", default)]
-        self._hide_short = True  # always skip samples, trailers and clips
+        self._hide_short = False  # every video in the folders is listed, whatever its length
         self._durations = _load(DURATIONS, {})
         self._items = []
         self._scanning = False

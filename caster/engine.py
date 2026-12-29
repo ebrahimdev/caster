@@ -260,7 +260,7 @@ class Engine:
         self._selected = None     # uuid
         self._cast = None         # connected Chromecast
         self._proc = None         # running ffmpeg
-        self._cancel = False
+        self._session = 0         # bumps on every new video / cancel; stale threads go quiet
         self._awake = None
         self._seen_active = False
         self._progress = Progress()
@@ -307,6 +307,7 @@ class Engine:
             cast = self._casts.get(self._selected)
             s["device"] = cast.cast_info.friendly_name if cast else None
             s["resumed_from"] = self._resumed_from
+            s["src"] = self._src if s["screen"] != "drop" else None
         if s["screen"] == "playing" and self._cast:
             st = self._cast.media_controller.status
             s["player"] = st.player_state
@@ -324,15 +325,22 @@ class Engine:
                 return self.state()
         return s
 
-    def _set(self, **kw):
+    def _set(self, token=None, **kw):
         with self._lock:
+            if token is not None and token != self._session:
+                return  # a video we've since switched away from
             self._s.update(kw)
+
+    def _alive(self, token):
+        return token == self._session
 
     # ---- the main flow
 
     def open(self, path):
-        if self._s["screen"] in ("preparing", "starting"):
-            return
+        """Play a video. If another one is playing or getting ready, switch to this one."""
+        active = self._s["screen"] != "drop"
+        if active and path == self._src:
+            return  # already the current video
         if not path or not os.path.isfile(path):
             self._set(error="That file can't be opened.")
             return
@@ -341,18 +349,37 @@ class Engine:
         if not cast:
             self._set(error="No TV found yet. Check it's on and on the same Wi-Fi.")
             return
-        self._cancel = False
-        self._save_position()               # switching videos: remember the old one
+        if active:
+            self._end_current()             # stop the old video (its spot is saved)
+        self._session += 1
+        token = self._session
         self._src = path
         self._resumed_from = self._progress.resume_point(path)
         name, extras = pretty_title(path)
         title = " · ".join([name] + [e for e in extras if e[:1] == "S" or e.isdigit()])
         self._set(screen="preparing", error=None, title=title, info="Checking the video…",
                   progress=0, eta=None, has_subs=False, subs_on=True, pos=0, dur=0)
-        threading.Thread(target=self._prepare_and_play, args=(path, cast, title),
+        threading.Thread(target=self._prepare_and_play, args=(path, cast, title, token),
                          daemon=True).start()
 
-    def _prepare_and_play(self, path, cast, title):
+    def _end_current(self):
+        """Stop whatever is playing or converting, remembering where we were."""
+        self._save_position()
+        self._session += 1                 # old prep thread: everything it does is now ignored
+        if self._proc:
+            try:
+                self._proc.terminate()
+            except Exception:
+                pass
+        if self._cast:
+            try:
+                self._cast.media_controller.stop()
+            except Exception:
+                pass
+        self._cast = None
+        self._resumed_from = 0
+
+    def _prepare_and_play(self, path, cast, title, token):
         try:
             self._keep_awake(True)
             media = probe(path)
@@ -365,7 +392,7 @@ class Engine:
             if not os.path.exists(vtt):
                 cands, guess = pick_subtitles(media, self._lang)
                 if cands:
-                    self._set(info="Finding subtitles…")
+                    self._set(token, info="Finding subtitles…")
                     extract_subtitles(path, cands, guess, vtt)
             vtt = vtt if os.path.exists(vtt) else None
 
@@ -374,25 +401,25 @@ class Engine:
             else:
                 video = base + ".mp4"
                 if not os.path.exists(video):
-                    self._convert(path, video, media, plan)
+                    self._convert(path, video, media, plan, token)
                 os.utime(video)  # mark as recently used for the cache
-            if self._cancel:
+            if not self._alive(token):
                 raise _Cancelled()
 
-            self._set(screen="starting", info="Starting on your TV…", has_subs=bool(vtt),
+            self._set(token, screen="starting", info="Starting on your TV…", has_subs=bool(vtt),
                       dur=media["duration"])
-            self._play(cast, video, vtt, title, self._resumed_from)
-            self._set(screen="playing", info=None)
+            self._play(cast, video, vtt, title, self._resumed_from, token)
+            self._set(token, screen="playing", info=None)
         except _Cancelled:
-            self._finish(None)
+            pass  # switched to another video or cancelled; that path already updated the UI
         except Exception as e:  # show the problem instead of crashing
-            self._finish(str(e) or "Something went wrong.")
+            self._finish(str(e) or "Something went wrong.", token)
 
-    def _convert(self, src, dst, media, plan):
+    def _convert(self, src, dst, media, plan, token):
         v_label = "copy" if plan["video_copy"] else "convert"
         a_label = "copy" if plan["audio_copy"] else "convert"
         only_remux = plan["video_copy"] and plan["audio_copy"]
-        self._set(info="Getting it ready for your TV…" if not only_remux
+        self._set(token, info="Getting it ready for your TV…" if not only_remux
                   else "Repackaging for your TV…")
         if plan["video_copy"]:
             vargs = ["-c:v", "copy"]
@@ -409,11 +436,11 @@ class Engine:
         cmd = [FFMPEG, "-y", "-v", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
                *vargs, *aargs, "-movflags", "+faststart", "-f", "mp4",
                "-progress", "pipe:1", "-nostats", tmp]
-        self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                      text=True)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self._proc = proc
         dur = media["duration"] or 1
         done, speed = 0.0, 0.0
-        for line in self._proc.stdout:
+        for line in proc.stdout:
             if line.startswith("out_time_us="):
                 try:
                     done = int(line.split("=")[1]) / 1e6
@@ -426,11 +453,12 @@ class Engine:
                     pass
             elif line.startswith("progress="):
                 eta = (dur - done) / speed if speed > 0 else None
-                self._set(progress=max(0, min(99, int(done / dur * 100))), eta=eta)
-        err = self._proc.stderr.read()
-        code = self._proc.wait()
-        self._proc = None
-        if self._cancel:
+                self._set(token, progress=max(0, min(99, int(done / dur * 100))), eta=eta)
+        err = proc.stderr.read()
+        code = proc.wait()
+        if self._proc is proc:
+            self._proc = None
+        if not self._alive(token):
             if os.path.exists(tmp):
                 os.remove(tmp)
             raise _Cancelled()
@@ -439,11 +467,13 @@ class Engine:
                 os.remove(tmp)
             raise RuntimeError("Couldn't convert this video. " + (err.strip().splitlines() or [""])[-1][:160])
         os.replace(tmp, dst)
-        self._set(progress=100, eta=0)
+        self._set(token, progress=100, eta=0)
         prune_cache()
 
-    def _play(self, cast, video, vtt, title, start=0):
+    def _play(self, cast, video, vtt, title, start=0, token=None):
         cast.wait(timeout=15)
+        if token is not None and not self._alive(token):
+            raise _Cancelled()
         host = cast.cast_info.host
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect((host, 8009))
@@ -461,10 +491,15 @@ class Engine:
         mc.block_until_active(timeout=30)
         if vtt:
             mc.enable_subtitle(1)
+        if token is not None and not self._alive(token):
+            mc.stop()                       # switched away while it was starting
+            raise _Cancelled()
         self._seen_active = False
         self._cast = cast
 
-    def _finish(self, error):
+    def _finish(self, error, token=None):
+        if token is not None and not self._alive(token):
+            return
         self._cast = None
         self._keep_awake(False)
         self._resumed_from = 0
@@ -512,18 +547,12 @@ class Engine:
             self._set(subs_on=bool(on))
 
     def stop(self):
-        self._save_position()
-        if self._cast:
-            try:
-                self._cast.media_controller.stop()
-            except Exception:
-                pass
+        """Stop casting (or getting ready) and go back to idle."""
+        self._end_current()
         self._finish(None)
 
     def cancel(self):
-        self._cancel = True
-        if self._proc:
-            self._proc.terminate()
+        self.stop()
 
     def shutdown(self):
         self._save_position()

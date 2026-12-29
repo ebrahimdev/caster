@@ -7,6 +7,7 @@ from webview.dom import DOMEventHandler
 
 from caster.engine import FFPROBE, Engine
 from caster.library import Library
+from caster.updater import Updater
 
 VIDEO_TYPES = ("Videos (*.mkv;*.mp4;*.m4v;*.avi;*.mov;*.webm;*.ts;*.wmv;*.flv;*.mpg;*.mpeg)",
                "All files (*.*)")
@@ -20,10 +21,25 @@ def ui_path():
 class Api:
     """Methods the page can call as window.pywebview.api.<name>()."""
 
-    def __init__(self, engine, library):
+    def __init__(self, engine, library, updater):
         self._engine = engine   # leading underscore: not exposed to the page
         self._library = library
+        self._updater = updater
         self._window = None
+
+    # ---- updates
+
+    def update_info(self):
+        self._updater.check_soon()
+        info = self._updater.info()
+        if info["state"] == "restarting" and self._window:
+            # the new version is in place and will open in a second: quit this one
+            self._engine.shutdown()
+            self._window.destroy()
+        return info
+
+    def install_update(self):
+        self._updater.install()
 
     # ---- library
 
@@ -93,7 +109,8 @@ def main():
     engine = Engine()
     library = Library(FFPROBE)
     library.rescan()
-    api = Api(engine, library)
+    updater = Updater()
+    api = Api(engine, library, updater)
     window = webview.create_window(
         "Caster", ui_path(), js_api=api, width=460, height=660,
         resizable=False, background_color="#17181B")

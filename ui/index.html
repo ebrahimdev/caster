@@ -58,7 +58,7 @@
   .row { display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
 
   /* playing */
-  .screen { aspect-ratio: 2.4 / 1; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  .screen { aspect-ratio: 3.2 / 1; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #C9CCD2; }
   .title { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { font-size: 13px; color: var(--muted); }
@@ -127,6 +127,39 @@
   .toggle { display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 12px 14px; border-radius: 12px;
     background: #1C1E22; cursor: pointer; }
   .toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  /* while something plays */
+  .mini { position: relative; flex: none; display: flex; align-items: center; gap: 10px; padding: 10px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+  .mini-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: none; background: none;
+    padding: 0; text-align: left; }
+  .mini-thumb { width: 52px; height: 36px; flex: none; border-radius: 7px; display: flex; align-items: center; justify-content: center; }
+  .mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .mini-play { width: 40px; height: 40px; flex: none; border-radius: 50%; border: none; background: #fff; color: var(--bg);
+    display: flex; align-items: center; justify-content: center; }
+  .mini-pct { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; padding-right: 2px; }
+  .mini-up { width: 32px; height: 40px; flex: none; border: none; background: none; color: var(--muted);
+    display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+  .mini-up:hover { color: #fff; background: #2A2D33; }
+  .mini-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); }
+  .mini-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .vid.now { background: #1F2A3F; }
+  .backlink { align-self: flex-start; display: flex; align-items: center; gap: 4px; height: 30px; margin: -8px 0 -6px -6px;
+    padding: 0 8px 0 4px; border-radius: 8px; font-size: 13px; }
+  .backlink span { font-weight: 500; color: var(--faint); }
+  .dlg-wrap { position: fixed; inset: 0; z-index: 10; background: rgba(8,9,12,.62); display: flex; align-items: center;
+    justify-content: center; padding: 28px; }
+  .dlg { width: 100%; border-radius: 16px; background: #23252A; border: 1px solid #34373E; padding: 22px;
+    display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .dlg-t { font-size: 17px; font-weight: 700; }
+  .dlg-b { font-size: 14px; line-height: 1.5; color: #B4B7BE; }
+  .dlg-a { display: flex; gap: 10px; margin-top: 8px; }
+  .dlg-a button { flex: 1; height: 42px; padding: 0; }
+  .update { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px;
+    background: #1F2A3F; border: 1px solid #2C3A55; font-size: 13px; color: #C9CCD2; }
+  .update b { color: var(--text); }
+  .update button { height: 32px; padding: 0 14px; border-radius: 8px; border: none; background: var(--accent);
+    color: var(--accent-ink); font-size: 13px; font-weight: 700; flex: none; }
+  .update button:disabled { opacity: .6; }
 </style>
 </head>
 <body>
@@ -142,9 +175,32 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C9099" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position:absolute;left:12px;top:12px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     <input id="q" class="search" type="search" placeholder="Search your videos" aria-label="Search your videos" autocomplete="off">
   </div>
+  <div id="update" class="update" role="status" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8AB4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+    <span id="update-text" style="flex:1"></span>
+    <button id="update-go" type="button">Update</button>
+  </div>
   <div id="error" class="error" role="alert" hidden></div>
   <div id="list" class="list" role="list"></div>
-  <div class="tvbox" style="height:48px">
+  <div id="mini" class="mini" hidden>
+    <button id="mini-open" class="mini-open" type="button" aria-label="Open the player">
+      <span id="mini-thumb" class="mini-thumb" aria-hidden="true">
+        <svg id="mini-eq" width="18" height="18" viewBox="0 0 24 24" fill="#fff"><rect x="4" y="9" width="3" height="10" rx="1.5"/><rect x="10.5" y="5" width="3" height="14" rx="1.5"/><rect x="17" y="11" width="3" height="8" rx="1.5"/></svg>
+        <svg id="mini-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" hidden><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+      </span>
+      <span class="mini-text"><span id="mini-title" class="vt" style="font-size:13px"></span><span id="mini-sub" class="vm"></span></span>
+    </button>
+    <button id="mini-toggle" class="mini-play" type="button" aria-label="Pause">
+      <svg id="mini-ic-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg id="mini-ic-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+    </button>
+    <span id="mini-pct" class="mini-pct" hidden></span>
+    <button id="mini-up" class="mini-up" type="button" aria-label="Open the player">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+    </button>
+    <span class="mini-bar" aria-hidden="true"><i id="mini-fill"></i></span>
+  </div>
+  <div id="castbar" class="tvbox" style="height:48px">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9CCD2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/></svg>
     <span class="tvname" style="font-size:14px"><span style="color:var(--muted)">Cast to</span> <b id="tvname" style="font-weight:600">Looking for TVs…</b></span>
     <span id="tvstatus" class="status" style="color:#A3A6AE"><span class="dot" style="background:#8C9099"></span>Searching</span>
@@ -152,7 +208,7 @@
     <select id="device" aria-label="Cast to"></select>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--faint)">
-    <span>Or drop any video on this window</span>
+    <span id="foot-text">Or drop any video on this window</span>
     <button id="choose" class="link" type="button">Choose a file…</button>
   </div>
 </main>
@@ -163,7 +219,7 @@
   </button>
   <div>
     <h1>Where Caster looks</h1>
-    <p style="color:var(--muted);margin-top:6px">Caster lists the newest videos in these folders and everything inside them. Clips under 5 minutes are skipped.</p>
+    <p style="color:var(--muted);margin-top:6px">Caster lists the newest videos in these folders and everything inside them.</p>
   </div>
   <div id="folder-list" class="folders"></div>
   <button id="add-folder" class="addbtn" type="button">
@@ -172,6 +228,9 @@
 </main>
 
 <main id="prep-screen" hidden>
+  <button class="link backlink" type="button" data-home>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Your videos <span>· keeps getting ready</span>
+  </button>
   <div class="file">
     <div class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9CCD2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></div>
     <div style="min-width:0">
@@ -191,6 +250,9 @@
 </main>
 
 <main id="play-screen" hidden>
+  <button class="link backlink" type="button" data-home>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Your videos <span>· keeps playing</span>
+  </button>
   <div class="screen">
     <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#5B9BFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M6.5 13.5a4 4 0 0 1 4-4"/><path d="M6.5 10.5a1 1 0 0 1 1-1"/></svg>
     <div id="play-status">Playing</div>
@@ -229,6 +291,17 @@
   </div>
 </main>
 
+<div id="switch" class="dlg-wrap" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sw-title" aria-describedby="sw-body">
+    <div id="sw-title" class="dlg-t"></div>
+    <div id="sw-body" class="dlg-b"></div>
+    <div class="dlg-a">
+      <button id="sw-keep" class="secondary" type="button">Keep watching</button>
+      <button id="sw-go" class="primary" type="button">Switch</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 let api = null, dragging = false, lastScreen = null, state = {};
@@ -243,22 +316,28 @@ function eta(sec) {
   if (sec < 60) return 'Less than a minute left';
   return 'About ' + Math.round(sec / 60) + ' min left';
 }
-let view = 'home', query = '', videosTimer = null;
+// view = which screen the window shows; state.screen = what's happening on the TV.
+// They're independent: you can browse while something plays or gets ready.
+let view = 'home', query = '', videosTimer = null, lastSrc = null, items = [];
 
-function show(screen) {
-  $('drop-screen').hidden = !(screen === 'drop' && view === 'home');
-  $('folders-screen').hidden = !(screen === 'drop' && view === 'folders');
-  $('prep-screen').hidden = !(screen === 'preparing' || screen === 'starting');
-  $('play-screen').hidden = screen !== 'playing';
+function active() { return state.screen && state.screen !== 'drop'; }
+function show() {
+  const sess = state.screen || 'drop';
+  if (view === 'player' && sess === 'drop') view = 'home';
+  $('drop-screen').hidden = view !== 'home';
+  $('folders-screen').hidden = view !== 'folders';
+  $('prep-screen').hidden = !(view === 'player' && (sess === 'preparing' || sess === 'starting'));
+  $('play-screen').hidden = !(view === 'player' && sess === 'playing');
 }
 
 function render(s) {
   state = s;
   const screen = s.screen;
-  if (screen !== lastScreen) {
-    show(screen); lastScreen = screen;
-    if (screen === 'drop' && api) { lastList = ''; loadVideos(); }
-  }
+  if (s.src && s.src !== lastSrc) view = 'player';       // a video was just picked: show it
+  if (s.src !== lastSrc) { lastSrc = s.src; lastList = ''; if (api && view === 'home') loadVideos(); }
+  if (screen !== lastScreen) { lastScreen = screen; lastList = ''; }
+  show();
+  renderMini(s);
 
   if (screen === 'drop') {
     $('error').hidden = !s.error;
@@ -349,15 +428,21 @@ function renderVideos(res) {
     html = res.items.map((v, i) => {
       const w = v.watch || {};
       const started = !w.watched && w.fraction > 0.01;
-      const status = w.watched ? '<span style="color:#7FD99A;font-weight:600">Watched</span>'
+      const isNow = active() && v.path === state.src;
+      const nowWord = state.screen === 'playing' ? (state.player === 'PAUSED' ? 'Paused' : 'Now playing') : 'Getting ready…';
+      const status = isNow ? `<span style="color:#8AB4FF;font-weight:600">${nowWord}</span>`
+        : w.watched ? '<span style="color:#7FD99A;font-weight:600">Watched</span>'
         : started ? `<span style="color:#8AB4FF;font-weight:600">${Math.max(1, Math.round(w.left / 60))} min left</span>` : '';
+      const icon = isNow
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="#8AB4FF"><rect x="4" y="9" width="3" height="10" rx="1.5"/><rect x="10.5" y="5" width="3" height="14" rx="1.5"/><rect x="17" y="11" width="3" height="8" rx="1.5"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" fill-opacity=".85"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
       return `
-      <button class="vid" type="button" role="listitem" data-i="${i}">
+      <button class="vid${isNow ? ' now' : ''}" type="button" role="listitem" data-i="${i}">
         <span class="thumb" style="background:${tint(v.title)}" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" fill-opacity=".85"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+          ${icon}
           <b>${fmt(v.duration)}</b>
-          ${started ? `<span class="wbar"><i style="width:${(w.fraction * 100).toFixed(1)}%"></i></span>` : ''}
-          ${w.watched ? '<span class="wdone"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0B1A10" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : ''}
+          ${started && !isNow ? `<span class="wbar"><i style="width:${(w.fraction * 100).toFixed(1)}%"></i></span>` : ''}
+          ${w.watched && !isNow ? '<span class="wdone"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0B1A10" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : ''}
         </span>
         <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
           <span class="vt">${esc(v.title)}</span>
@@ -368,6 +453,7 @@ function renderVideos(res) {
     }).join('');
   }
   if (html !== lastList) {
+    items = res.items;
     list.innerHTML = html;
     lastList = html;
     list.querySelectorAll('.vid').forEach((b) => {
@@ -375,13 +461,13 @@ function renderVideos(res) {
       const w = v.watch || {};
       const st = w.watched ? ', watched' : (w.fraction > 0.01 ? `, ${Math.max(1, Math.round(w.left / 60))} minutes left` : '');
       b.setAttribute('aria-label', `Play ${v.title} ${v.extras.join(' ')}, ${fmt(v.duration)}${st}`);
-      b.onclick = () => api.play(v.path);
+      b.onclick = () => pick(v);
     });
   }
 }
 async function loadVideos() {
   clearTimeout(videosTimer);
-  try { if (lastScreen === 'drop' && view === 'home') renderVideos(await api.videos(query)); } catch (e) {}
+  try { if (view === 'home') renderVideos(await api.videos(query)); } catch (e) {}
   videosTimer = setTimeout(loadVideos, 3000);
 }
 
@@ -405,14 +491,91 @@ async function loadFolders() {
 }
 function go(v) {
   view = v; lastList = '';
-  show(lastScreen);
-  if (v === 'folders') loadFolders(); else loadVideos();
+  show();
+  if (v === 'folders') loadFolders(); else if (v === 'home') loadVideos();
 }
+
+// ---------- picking a video while another one plays
+let pending = null;
+function pick(v) {
+  if (!active()) { api.play(v.path); return; }
+  if (v.path === state.src) { go('player'); return; }
+  pending = v;
+  const prep = state.screen !== 'playing';
+  const target = v.title + (v.extras[0] && /^S\d/.test(v.extras[0]) ? ' ' + v.extras[0] : '');
+  const cur = (state.title || 'The current video').replace(' · ', ' ');
+  $('sw-title').textContent = prep ? `Play ${target} instead?` : `Switch to ${target}?`;
+  $('sw-body').textContent = prep
+    ? `${cur} will stop getting ready. You can start it again any time.`
+    : `${cur} will stop on your TV. Caster remembers you were at ${fmt(state.pos)}.`;
+  $('sw-keep').textContent = prep ? 'Keep waiting' : 'Keep watching';
+  $('sw-go').textContent = prep ? 'Play it now' : 'Switch';
+  $('switch').hidden = false;
+  $('sw-go').focus();
+}
+function closeSwitch() { $('switch').hidden = true; pending = null; }
+$('sw-keep').onclick = closeSwitch;
+$('sw-go').onclick = () => { const v = pending; closeSwitch(); if (v) api.play(v.path); };
+$('switch').addEventListener('click', (e) => { if (e.target === $('switch')) closeSwitch(); });
+
+// ---------- mini player on Your videos
+function renderMini(s) {
+  const on = active();
+  $('mini').hidden = !on;
+  $('castbar').hidden = on;
+  $('foot-text').textContent = on ? 'Pick another video any time. Playback keeps going.' : 'Or drop any video on this window';
+  if (!on) return;
+  const prep = s.screen !== 'playing';
+  const paused = s.player === 'PAUSED';
+  const match = items.find((v) => v.path === s.src);
+  $('mini-thumb').style.background = tint(match ? match.title : (s.title || ''));
+  $('mini-title').textContent = s.title || '';
+  const tv = s.device || 'your TV';
+  let sub;
+  if (s.screen === 'starting') sub = 'Starting on ' + tv;
+  else if (prep) sub = 'Getting ready for ' + tv + (s.progress > 0 && s.eta != null ? ' · ' + eta(s.eta).replace('About', 'about').replace('Less', 'less') : '');
+  else sub = (paused ? 'Paused' : 'Playing') + ' on ' + tv + ' · ' + fmt(s.pos) + ' / ' + fmt(s.dur);
+  $('mini-sub').textContent = sub;
+  $('mini-sub').style.color = prep ? '#8AB4FF' : '';
+  $('mini-eq').hidden = prep; $('mini-spin').hidden = !prep;
+  $('mini-toggle').hidden = prep;
+  $('mini-ic-pause').hidden = paused; $('mini-ic-play').hidden = !paused;
+  $('mini-toggle').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  $('mini-pct').hidden = !(prep && s.progress > 0);
+  $('mini-pct').textContent = s.progress + '%';
+  const pct = prep ? (s.progress || 0) : (s.dur ? Math.min(100, s.pos / s.dur * 100) : 0);
+  $('mini-fill').style.width = pct.toFixed(1) + '%';
+  $('mini-open').setAttribute('aria-label', 'Open the player for ' + (s.title || 'this video'));
+}
+$('mini-open').onclick = () => go('player');
+$('mini-up').onclick = () => go('player');
+$('mini-toggle').onclick = () => api && api.toggle();
+document.querySelectorAll('[data-home]').forEach((b) => { b.onclick = () => go('home'); });
 
 async function tick() {
   try { render(await api.state()); } catch (e) {}
   setTimeout(tick, 500);
 }
+// ---------- updates
+async function tickUpdate() {
+  try {
+    const u = await api.update_info();
+    const box = $('update'), btn = $('update-go'), txt = $('update-text');
+    // never interrupt a movie: only offer it when nothing is playing or getting ready
+    const show = u.available && u.can_install && (!active() || u.state !== 'idle');
+    box.hidden = !show;
+    if (show) {
+      if (u.state === 'downloading') { txt.innerHTML = `Downloading Caster ${esc(u.version)}… <b>${u.progress}%</b>`; btn.hidden = true; }
+      else if (u.state === 'installing') { txt.textContent = 'Installing…'; btn.hidden = true; }
+      else if (u.state === 'restarting') { txt.textContent = 'Restarting with the new version…'; btn.hidden = true; }
+      else if (u.state === 'failed') { txt.textContent = u.error || 'The update didn’t work.'; btn.hidden = false; btn.textContent = 'Try again'; }
+      else { txt.innerHTML = `<b>Caster ${esc(u.version)}</b> is available.`; btn.hidden = false; btn.textContent = 'Update'; }
+    }
+  } catch (e) {}
+  setTimeout(tickUpdate, 1000);
+}
+$('update-go').onclick = () => api && api.install_update();
+
 async function tickDevices() {
   try { renderDevices(await api.devices()); } catch (e) {}
   setTimeout(tickDevices, 2000);
@@ -420,7 +583,7 @@ async function tickDevices() {
 
 window.addEventListener('pywebviewready', () => {
   api = window.pywebview.api;
-  tick(); tickDevices(); loadVideos();
+  tick(); tickDevices(); loadVideos(); tickUpdate();
 });
 
 let searchDebounce;
@@ -453,7 +616,8 @@ const dz = $('dropzone');
 }));
 
 document.addEventListener('keydown', (e) => {
-  if (lastScreen !== 'playing' || !api || e.target === scrub) return;
+  if (e.key === 'Escape' && !$('switch').hidden) { closeSwitch(); return; }
+  if (view !== 'player' || state.screen !== 'playing' || !api || e.target === scrub) return;
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); api.toggle(); }
   else if (e.key === 'ArrowRight') api.skip(30);
   else if (e.key === 'ArrowLeft') api.skip(-30);
