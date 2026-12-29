@@ -12,6 +12,9 @@ workflows:
       - name: Tools
         script: |
           uname -m
+          # Codemagic manages Python with pyenv: switch on an installed 3.13 if there is one
+          V=$(pyenv versions --bare 2>/dev/null | grep -E '^3\.13' | tail -1 || true)
+          if [ -n "$V" ]; then pyenv global "$V"; fi
           command -v python3.13 >/dev/null || brew install python@3.13
           python3.13 --version
       - name: Build ffmpeg (skipped when cached)
