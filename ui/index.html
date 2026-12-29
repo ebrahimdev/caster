@@ -409,7 +409,7 @@ function render(s) {
     $('left').textContent = '-' + fmt((s.dur || 0) - pos);
     $('resume').hidden = !(s.resumed_from > 0);
     $('resume-text').textContent = 'Picked up at ' + fmt(s.resumed_from);
-    $('subs').hidden = !s.has_subs;
+    $('subs').hidden = !s.has_subs || s.subs_toggle === false;   // DLNA TVs: subtitles via the TV's remote
     $('subs').classList.toggle('subs-on', !!s.subs_on);
     $('subs').setAttribute('aria-pressed', String(!!s.subs_on));
     $('subs-label').textContent = 'Subtitles: ' + (s.subs_on ? 'On' : 'Off');

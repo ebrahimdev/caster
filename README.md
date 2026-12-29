@@ -52,7 +52,10 @@ That's it.
 - **Updates itself.** When a new version is out, Caster offers to update and restarts in seconds.
 - **Keeps your Mac awake** while you watch.
 
-Works with Chromecast (all generations), Google TV and TVs with Chromecast built in.
+Works with:
+- **Chromecast** (all generations), **Google TV**, and TVs with Chromecast built in
+- **Smart TVs with DLNA**: most Samsung, LG, Sony, Panasonic and Philips TVs, and many others
+- **Fire TV** with the free [AirScreen](https://www.amazon.com/s?k=AirScreen) app open (it makes the Fire TV act as a Chromecast/DLNA receiver)
 
 ## Download
 

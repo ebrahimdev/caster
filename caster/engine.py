@@ -1,4 +1,4 @@
-"""Caster engine: find Chromecasts, prepare a video, serve it, control playback.
+"""Caster engine: find TVs (Chromecast + DLNA), prepare a video, serve it, control playback.
 
 The UI talks to one Engine object. Everything slow (discovery, conversion,
 connecting) runs on background threads; the UI polls `state()`.
@@ -20,6 +20,7 @@ import pychromecast
 from caster.library import pretty_title
 from caster.progress import Progress
 from caster.stream import SEG, Stream
+from caster.devices import CastDevice, discover_dlna
 
 # ---------------------------------------------------------------- paths
 
@@ -71,12 +72,6 @@ def user_language():
     return "en"
 
 
-def can_play_hevc(cast_info):
-    """Newer Chromecasts decode HEVC themselves; Gen 1-3 can't."""
-    model = (cast_info.model_name or "").lower()
-    return any(k in model for k in ("ultra", "google tv", "streamer"))
-
-
 def probe(path):
     out = subprocess.run(
         [FFPROBE, "-v", "error", "-show_entries",
@@ -99,10 +94,10 @@ def probe(path):
             "duration": float(info.get("format", {}).get("duration") or 0)}
 
 
-def plan_for(path, media, cast_info):
+def plan_for(path, media, device):
     """Decide what has to happen for the TV to play this file."""
     v, a = media["video"], media["audio"]
-    hevc_ok = can_play_hevc(cast_info)
+    hevc_ok = device.can_play_hevc()
     vcodec, pix = v.get("codec_name"), v.get("pix_fmt", "")
     big = (v.get("width") or 0) > 1920 and not hevc_ok  # old ones top out at 1080p
     video_ok = not big and (
@@ -251,6 +246,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         else:
             self.send_response(200)
         self.send_header("Content-Type", mime)
+        if mime.startswith("video/"):
+            # what DLNA TVs look for (harmless for Chromecast)
+            self.send_header("transferMode.dlna.org", "Streaming")
+            self.send_header("contentFeatures.dlna.org",
+                             "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
+            if getattr(self.server, "caption_url", None):
+                self.send_header("CaptionInfo.sec", self.server.caption_url)
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -280,9 +282,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 class Engine:
     def __init__(self):
         self._lock = threading.Lock()
-        self._casts = {}          # uuid -> Chromecast
-        self._selected = None     # uuid
-        self._cast = None         # connected Chromecast
+        self._casts = {}          # device id -> CastDevice / DlnaDevice
+        self._selected = None     # device id
+        self._cast = None         # the device currently playing
         self._proc = None         # running ffmpeg
         self._session = 0         # bumps on every new video / cancel; stale threads go quiet
         self._stream = None       # convert-while-playing chunks for the current video
@@ -302,22 +304,39 @@ class Engine:
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
         # Discovery keeps running for the app's whole life (connections need it).
         self._browser = pychromecast.get_chromecasts(
-            blocking=False, callback=self._found)
+            blocking=False, callback=lambda cast: self._found(CastDevice(cast)))
+        self._alive_dlna = True
+        threading.Thread(target=self._dlna_loop, daemon=True).start()
 
     # ---- discovery
 
-    def _found(self, cast):
+    def _found(self, device):
         with self._lock:
-            self._casts[str(cast.uuid)] = cast
-            if self._selected is None:
-                self._selected = str(cast.uuid)
+            if device.kind == "dlna":
+                # a TV with Chromecast built in can show up both ways: prefer Chromecast
+                if any(d.kind == "chromecast" and d.name == device.name for d in self._casts.values()):
+                    return
+            self._casts[device.id] = device
+            if self._selected is None or (device.kind == "chromecast"
+                                          and self._casts[self._selected].kind == "dlna"
+                                          and self._cast is None):
+                self._selected = device.id   # default to a Chromecast when there is one
+
+    def _dlna_loop(self):
+        """Look for DLNA TVs now and then (they don't announce themselves like Chromecasts)."""
+        delay = 2
+        while self._alive_dlna:
+            for dev in discover_dlna():
+                if dev.id not in self._casts:
+                    self._found(dev)
+            time.sleep(delay)
+            delay = min(60, delay * 2)
 
     def devices(self):
         with self._lock:
-            return [{"id": u, "name": c.cast_info.friendly_name,
-                     "model": c.cast_info.model_name, "selected": u == self._selected}
-                    for u, c in sorted(self._casts.items(),
-                                       key=lambda kv: kv[1].cast_info.friendly_name)]
+            return [{"id": u, "name": d.name, "model": d.model, "kind": d.kind,
+                     "selected": u == self._selected}
+                    for u, d in sorted(self._casts.items(), key=lambda kv: kv[1].name.lower())]
 
     def select(self, uuid):
         with self._lock:
@@ -330,7 +349,8 @@ class Engine:
         with self._lock:
             s = dict(self._s)
             cast = self._casts.get(self._selected)
-            s["device"] = cast.cast_info.friendly_name if cast else None
+            s["device"] = cast.name if cast else None
+            s["subs_toggle"] = (self._cast or cast).subs_toggle if (self._cast or cast) else True
             s["resumed_from"] = self._resumed_from
             s["src"] = self._src if s["screen"] != "drop" else None
             stream = self._stream
@@ -341,7 +361,7 @@ class Engine:
         else:
             s["stream"] = False
         if s["screen"] == "playing" and self._cast:
-            st = self._cast.media_controller.status
+            st = self._cast.status()
             s["player"] = st.player_state
             s["pos"] = st.adjusted_current_time or 0
             s["dur"] = st.duration or s["dur"]
@@ -407,7 +427,7 @@ class Engine:
                 pass
         if self._cast:
             try:
-                self._cast.media_controller.stop()
+                self._cast.stop()
             except Exception:
                 pass
         self._cast = None
@@ -424,7 +444,7 @@ class Engine:
         try:
             self._keep_awake(True)
             media = probe(path)
-            plan = plan_for(path, media, cast.cast_info)
+            plan = plan_for(path, media, cast)
             st = os.stat(path)
             key = hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime}|{plan}".encode()).hexdigest()[:16]
             base = os.path.join(CACHE_DIR, key)
@@ -447,9 +467,13 @@ class Engine:
                 # only the audio/container needs fixing: a quick full repackage
                 self._convert(path, cached, media, plan, token)
                 video, hls = cached, False
-            else:
+            elif cast.supports_hls:
                 # the slow case: convert while playing
                 video, hls = self._start_stream(path, base, media, plan, token)
+            else:
+                # TVs that need a whole file (DLNA): convert first
+                self._convert(path, cached, media, plan, token)
+                video, hls = cached, False
             if not self._alive(token):
                 raise _Cancelled()
 
@@ -580,38 +604,41 @@ class Engine:
         self._set(token, progress=100, eta=0)
         prune_cache()
 
-    def _play(self, cast, video, vtt, title, start=0, token=None, hls=False):
-        cast.wait(timeout=15)
+    def _play(self, dev, video, vtt, title, start=0, token=None, hls=False):
+        dev.connect()
         if token is not None and not self._alive(token):
             raise _Cancelled()
-        host = cast.cast_info.host
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect((host, 8009))
+        s.connect((dev.host, 8009))
         ip = s.getsockname()[0]
         s.close()
         tag = str(int(time.time()))
         self._server.files = {} if hls else {"/video.mp4": (video, "video/mp4")}
+        base = f"http://{ip}:{self._server.server_port}"
+        vtt_url = srt_url = None
+        self._server.caption_url = None
         if vtt:
             self._server.files["/subs.vtt"] = (vtt, "text/vtt")
-        base = f"http://{ip}:{self._server.server_port}"
-        mc = cast.media_controller
+            vtt_url = f"{base}/subs.vtt?{tag}"
+            if dev.kind == "dlna":
+                srt = vtt[:-4] + ".srt"
+                if not os.path.exists(srt):
+                    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", vtt, srt], capture_output=True)
+                if os.path.exists(srt):
+                    self._server.files["/subs.srt"] = (srt, "application/x-subrip")
+                    srt_url = f"{base}/subs.srt"
+                    self._server.caption_url = srt_url     # Samsung reads it from a header
         if hls:
-            mc.play_media(f"{base}/hls/playlist.m3u8", "application/x-mpegURL", title=title,
-                          current_time=start or None,
-                          subtitles=f"{base}/subs.vtt?{tag}" if vtt else None,
-                          media_info={"hlsSegmentFormat": "ts", "hlsVideoSegmentFormat": "mpeg2_ts"})
+            dev.play(f"{base}/hls/playlist.m3u8", "application/x-mpegURL", title, start,
+                     subs_vtt=vtt_url, hls=True)
         else:
-            mc.play_media(f"{base}/video.mp4?{tag}", "video/mp4", title=title,
-                          current_time=start or None,
-                          subtitles=f"{base}/subs.vtt?{tag}" if vtt else None)
-        mc.block_until_active(timeout=30)
-        if vtt:
-            mc.enable_subtitle(1)
+            dev.play(f"{base}/video.mp4?{tag}", "video/mp4", title, start,
+                     subs_vtt=vtt_url, subs_srt=srt_url)
         if token is not None and not self._alive(token):
-            mc.stop()                       # switched away while it was starting
+            dev.stop()                      # switched away while it was starting
             raise _Cancelled()
         self._seen_active = False
-        self._cast = cast
+        self._cast = dev
 
     def _finish(self, error, token=None):
         if token is not None and not self._alive(token):
@@ -626,8 +653,8 @@ class Engine:
 
     def toggle(self):
         if self._cast:
-            mc = self._cast.media_controller
-            mc.pause() if mc.status.player_state == "PLAYING" else mc.play()
+            dev = self._cast
+            dev.pause() if dev.status().player_state == "PLAYING" else dev.resume()
 
     def seek(self, seconds):
         self._resumed_from = 0
@@ -636,12 +663,12 @@ class Engine:
             if not self._stream.has(i):
                 self._stream.start(i)   # get that part converting right away
         if self._cast:
-            dur = self._cast.media_controller.status.duration or seconds
-            self._cast.media_controller.seek(max(0, min(float(seconds), dur - 1)))
+            dur = self._cast.status().duration or seconds
+            self._cast.seek(max(0, min(float(seconds), dur - 1)))
 
     def skip(self, delta):
         if self._cast:
-            pos = self._cast.media_controller.status.adjusted_current_time or 0
+            pos = self._cast.status().adjusted_current_time or 0
             self.seek(pos + float(delta))
 
     def restart(self):
@@ -652,7 +679,7 @@ class Engine:
         if not (self._cast and self._src):
             return
         try:
-            st = self._cast.media_controller.status
+            st = self._cast.status()
             if st.duration and (st.adjusted_current_time or 0) > 1:
                 self._progress.update(self._src, st.adjusted_current_time, st.duration, force=True)
         except Exception:
@@ -663,8 +690,7 @@ class Engine:
 
     def set_subs(self, on):
         if self._cast and self._s["has_subs"]:
-            mc = self._cast.media_controller
-            mc.enable_subtitle(1) if on else mc.disable_subtitle()
+            self._cast.set_subs(on)
             self._set(subs_on=bool(on))
 
     def stop(self):
@@ -680,10 +706,11 @@ class Engine:
         self.cancel()
         if self._cast:
             try:
-                self._cast.media_controller.stop()
+                self._cast.stop()
             except Exception:
                 pass
         self._keep_awake(False)
+        self._alive_dlna = False
         try:
             self._browser.stop_discovery()
         except Exception:
