@@ -19,7 +19,7 @@ from caster import __version__
 REPO = "ebrahimdev/caster"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 BUNDLE_ID = "io.github.caster.app"
-CHECK_EVERY = 6 * 3600
+CHECK_EVERY = 3600            # GitHub allows 60 unauthenticated checks an hour
 UPDATE_DIR = os.path.expanduser("~/Library/Caches/Caster/update")
 
 
@@ -64,7 +64,8 @@ class Updater:
     def __init__(self):
         self._lock = threading.Lock()
         self._s = {"available": False, "version": None, "notes_url": None,
-                   "state": "idle", "progress": 0, "error": None}
+                   "state": "idle", "progress": 0, "error": None,
+                   "checking": False, "check": None}   # check: None, "ok" or "offline"
         self._asset = None
         self._last_check = 0
 
@@ -82,27 +83,38 @@ class Updater:
     # ---- checking
 
     def check_soon(self):
-        if time.time() - self._last_check < CHECK_EVERY or self._s["state"] != "idle":
+        if time.time() - self._last_check < CHECK_EVERY:
+            return
+        self.check_now()
+
+    def check_now(self):
+        """Ask GitHub right away (the "Check for updates" link)."""
+        if self._s["state"] != "idle" or self._s["checking"]:
             return
         self._last_check = time.time()
+        self._set(checking=True)
         threading.Thread(target=self._check, daemon=True).start()
 
     def _check(self):
         try:
-            req = urllib.request.Request(LATEST, headers={"Accept": "application/vnd.github+json",
-                                                          "User-Agent": "Caster-updater"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                rel = json.load(r)
-            if rel.get("draft") or rel.get("prerelease"):
-                return
-            tag = rel.get("tag_name", "")
-            want = f"Caster-{_arch_label()}.dmg"
-            asset = next((a for a in rel.get("assets", []) if a.get("name") == want), None)
-            if asset and _version(tag) > _version(__version__):
-                self._asset = asset
-                self._set(available=True, version=tag.lstrip("v"), notes_url=rel.get("html_url"))
+            self._ask_github()
+            self._set(checking=False, check="ok")
         except Exception:
-            pass  # offline or GitHub unreachable: try again later
+            self._set(checking=False, check="offline")   # offline or GitHub unreachable: try again later
+
+    def _ask_github(self):
+        req = urllib.request.Request(LATEST, headers={"Accept": "application/vnd.github+json",
+                                                      "User-Agent": "Caster-updater"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            rel = json.load(r)
+        if rel.get("draft") or rel.get("prerelease"):
+            return
+        tag = rel.get("tag_name", "")
+        want = f"Caster-{_arch_label()}.dmg"
+        asset = next((a for a in rel.get("assets", []) if a.get("name") == want), None)
+        if asset and _version(tag) > _version(__version__):
+            self._asset = asset
+            self._set(available=True, version=tag.lstrip("v"), notes_url=rel.get("html_url"))
 
     # ---- installing
 

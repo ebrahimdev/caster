@@ -3,6 +3,16 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
+## Unreleased
+
+### Added
+- **See your version.** The bottom of the Folders screen shows which Caster you have,
+  with a "Check for updates" link.
+
+### Changed
+- **Updates show up sooner.** Caster now looks for a new version every hour instead of
+  every 6 hours.
+
 ## 0.2.1
 
 ### Changed

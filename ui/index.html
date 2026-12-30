@@ -154,6 +154,11 @@
   .dlg-b { font-size: 14px; line-height: 1.5; color: #B4B7BE; }
   .dlg-a { display: flex; gap: 10px; margin-top: 8px; }
   .dlg-a button { flex: 1; height: 42px; padding: 0; }
+  .about { margin-top: auto; display: flex; align-items: center; gap: 10px; padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; color: var(--faint); }
+  .about b { color: var(--muted); font-weight: 600; }
+  .about #ver-status { flex: 1; }
+  .about .link { font-size: 12px; }
   .update { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px;
     background: #1F2A3F; border: 1px solid #2C3A55; font-size: 13px; color: #C9CCD2; }
   .update b { color: var(--text); }
@@ -239,6 +244,11 @@
   <button id="add-folder" class="addbtn" type="button">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a folder…
   </button>
+  <div class="about">
+    <span>Caster <b id="ver"></b></span>
+    <span id="ver-status" role="status"></span>
+    <button id="ver-check" class="link" type="button">Check for updates</button>
+  </div>
 </main>
 
 <main id="prep-screen" hidden>
@@ -624,6 +634,14 @@ async function tickUpdate() {
     const u = await api.update_info();
     const box = $('update'), btn = $('update-go'), txt = $('update-text');
     // never interrupt a movie: only offer it when nothing is playing or getting ready
+    $('ver').textContent = u.current;
+    const vs = $('ver-status'), vc = $('ver-check');
+    if (u.checking) { vs.textContent = 'Checking…'; vc.hidden = true; }
+    else if (u.available) { vs.innerHTML = `<b>${esc(u.version)}</b> is available`; vc.hidden = false; vc.textContent = 'Update'; }
+    else if (u.check === 'ok') { vs.textContent = '· Up to date'; vc.hidden = false; vc.textContent = 'Check for updates'; }
+    else if (u.check === 'offline') { vs.textContent = '· Couldn’t check (offline?)'; vc.hidden = false; vc.textContent = 'Try again'; }
+    else { vs.textContent = ''; vc.hidden = false; vc.textContent = 'Check for updates'; }
+    vc.dataset.install = u.available && u.can_install ? '1' : '';
     const show = u.available && u.can_install && (!active() || u.state !== 'idle');
     box.hidden = !show;
     if (show) {
@@ -637,6 +655,11 @@ async function tickUpdate() {
   setTimeout(tickUpdate, 1000);
 }
 $('update-go').onclick = () => api && api.install_update();
+$('ver-check').onclick = () => {
+  if (!api) return;
+  if ($('ver-check').dataset.install) { api.install_update(); go('home'); }
+  else api.check_update();
+};
 
 async function tickDevices() {
   try { renderDevices(await api.devices()); } catch (e) {}

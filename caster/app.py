@@ -38,6 +38,9 @@ class Api:
             self._window.destroy()
         return info
 
+    def check_update(self):
+        self._updater.check_now()
+
     def install_update(self):
         self._updater.install()
 
