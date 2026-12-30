@@ -3,7 +3,7 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
-## Unreleased
+## 0.2.4
 
 ### Fixed
 - **Updating leaves one Caster open.** After an update, the old version could stay open
