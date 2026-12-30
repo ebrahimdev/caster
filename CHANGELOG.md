@@ -6,6 +6,8 @@ Each version's section here becomes its release notes on GitHub
 ## 0.2.3
 
 ### Changed
+- **Version at a glance.** Which Caster you have, and "Check for updates", now sit at the
+  bottom of Your videos instead of the Folders screen.
 - **Real pictures in your list.** Each video now shows a frame from the video itself
   instead of a colored square, so you can tell episodes and phone clips apart at a
   glance. They fill in by themselves in the background the first time.
@@ -14,7 +16,7 @@ Each version's section here becomes its release notes on GitHub
 
 ### Added
 - **See your version.** The bottom of the Folders screen shows which Caster you have,
-  with a "Check for updates" link.
+  with a "Check for updates" link. (Moved to the bottom of Your videos in 0.2.3.)
 
 ### Fixed
 - **Automatic updates now work.** Earlier versions couldn't reach GitHub to look for
