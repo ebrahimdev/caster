@@ -181,8 +181,11 @@ class Updater:
         self._set(state="restarting")
 
     def _relaunch(self, target):
-        """Open the new version a moment after this one quits."""
-        subprocess.Popen(["/bin/sh", "-c", f'sleep 1; open -n "{target}"'], start_new_session=True)
+        """Open the new version once this one has quit (and make sure it does)."""
+        script = ('p=$1; i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done; '
+                  'kill -9 "$p" 2>/dev/null; sleep 0.3; open -n "$2"')
+        subprocess.Popen(["/bin/sh", "-c", script, "relaunch", str(os.getpid()), target],
+                         start_new_session=True)
 
     def _verify(self, new_app):
         plist = os.path.join(new_app, "Contents", "Info.plist")

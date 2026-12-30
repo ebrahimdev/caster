@@ -555,10 +555,10 @@ function renderVideos(res) {
       b.setAttribute('aria-label', `Play ${v.title} ${v.extras.join(' ')}, ${fmt(v.duration)}${st}`);
       b.onclick = () => pick(v);
     });
-    loadPics(res);
     const bar = $('shortbar');
     if (bar) bar.onclick = () => { shortOpen = !shortOpen; lastList = ''; renderVideos(lastRes); };
   }
+  loadPics(res);                 // pictures finish in the background: pick up new ones every refresh
 }
 async function loadVideos() {
   clearTimeout(videosTimer);

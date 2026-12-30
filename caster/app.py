@@ -1,6 +1,10 @@
 """Caster: the app window. HTML interface in ui/, logic in engine.py."""
 import os
+import signal
+import subprocess
 import sys
+import threading
+import time
 
 import webview
 from webview.dom import DOMEventHandler
@@ -27,6 +31,7 @@ class Api:
         self._library = library
         self._updater = updater
         self._thumbs = thumbs
+        self._quitting = False
         self._window = None
 
     # ---- updates
@@ -34,11 +39,18 @@ class Api:
     def update_info(self):
         self._updater.check_soon()
         info = self._updater.info()
-        if info["state"] == "restarting" and self._window:
-            # the new version is in place and will open in a second: quit this one
-            self._engine.shutdown()
-            self._window.destroy()
+        if info["state"] == "restarting" and not self._quitting:
+            # the new version is in place and opens the moment this one is gone
+            self._quitting = True
+            threading.Thread(target=self._quit_for_update, daemon=True).start()
         return info
+
+    def _quit_for_update(self):
+        time.sleep(0.5)                      # let "Restarting…" show for a moment
+        done = threading.Thread(target=self._engine.shutdown, daemon=True)
+        done.start()
+        done.join(3)                         # never wait on a TV or the network for long
+        os._exit(0)
 
     def check_update(self):
         self._updater.check_now()
@@ -115,7 +127,35 @@ class Api:
         self._engine.cancel()
 
 
+def _close_other_copies():
+    """Only one Caster at a time. An older version that didn't quit after an update
+    would otherwise stay open next to this one."""
+    if not getattr(sys, "frozen", False):
+        return
+    out = subprocess.run(["pgrep", "-f", sys.executable], capture_output=True, text=True).stdout
+    others = [int(p) for p in out.split() if p.isdigit() and int(p) != os.getpid()]
+    for pid in others:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    deadline = time.time() + 3
+    for pid in others:
+        while time.time() < deadline:
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                break
+            time.sleep(0.1)
+        else:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+
+
 def main():
+    _close_other_copies()
     engine = Engine()
     library = Library(FFPROBE)
     library.rescan()

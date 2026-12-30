@@ -3,6 +3,15 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
+## Unreleased
+
+### Fixed
+- **Updating leaves one Caster open.** After an update, the old version could stay open
+  next to the new one. It now always closes first, and a newly opened Caster closes any
+  copy that's still around.
+- **Pictures appear right away.** The first time, video pictures only showed up after
+  reopening Caster. They now appear as soon as they're ready.
+
 ## 0.2.3
 
 ### Changed
