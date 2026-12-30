@@ -9,6 +9,11 @@ Each version's section here becomes its release notes on GitHub
 - **See your version.** The bottom of the Folders screen shows which Caster you have,
   with a "Check for updates" link.
 
+### Fixed
+- **Automatic updates now work.** Earlier versions couldn't reach GitHub to look for
+  updates, so the Update banner never appeared. If you're on 0.2.1 or older, download
+  this version once by hand; after that, updates come to you.
+
 ### Changed
 - **Updates show up sooner.** Caster now looks for a new version every hour instead of
   every 6 hours.

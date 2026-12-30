@@ -12,7 +12,10 @@ import sys
 import tempfile
 import threading
 import time
+import ssl
 import urllib.request
+
+import certifi
 
 from caster import __version__
 
@@ -20,6 +23,9 @@ REPO = "ebrahimdev/caster"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 BUNDLE_ID = "io.github.caster.app"
 CHECK_EVERY = 3600            # GitHub allows 60 unauthenticated checks an hour
+# Use the certificates we ship: the bundled OpenSSL looks for them where the build
+# machine keeps them, which doesn't exist on people's Macs.
+TLS = ssl.create_default_context(cafile=certifi.where())
 UPDATE_DIR = os.path.expanduser("~/Library/Caches/Caster/update")
 
 
@@ -105,7 +111,7 @@ class Updater:
     def _ask_github(self):
         req = urllib.request.Request(LATEST, headers={"Accept": "application/vnd.github+json",
                                                       "User-Agent": "Caster-updater"})
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=10, context=TLS) as r:
             rel = json.load(r)
         if rel.get("draft") or rel.get("prerelease"):
             return
@@ -131,7 +137,7 @@ class Updater:
             dmg = os.path.join(UPDATE_DIR, self._asset["name"])
             req = urllib.request.Request(self._asset["browser_download_url"],
                                          headers={"User-Agent": "Caster-updater"})
-            with urllib.request.urlopen(req, timeout=30) as r, open(dmg + ".part", "wb") as f:
+            with urllib.request.urlopen(req, timeout=30, context=TLS) as r, open(dmg + ".part", "wb") as f:
                 total = int(r.headers.get("Content-Length") or self._asset.get("size") or 0)
                 done = 0
                 while True:
