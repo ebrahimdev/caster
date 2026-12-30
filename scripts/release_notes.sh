@@ -31,5 +31,5 @@ $SECTION
 3. **First launch:** macOS will say *"Apple could not verify Caster…"* because Caster is free and not registered with Apple yet. Click **Done**, then open **System Settings → Privacy & Security**, scroll to the bottom and click **Open Anyway**. You only do this once.
 4. When Caster asks, **Allow** it to find devices on your local network and to accept incoming connections: that's how your TV gets the video.
 
-From 0.2.0 on, Caster offers new versions by itself: no need to come back here.
+From 0.2.2 on, Caster offers new versions by itself: no need to come back here.
 EOF
