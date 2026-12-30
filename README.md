@@ -23,9 +23,9 @@
 
 ---
 
-Most "free" casting apps stop after 5 or 20 minutes, want a subscription, or make
-you set up a media server. VLC is free but often stutters and drops subtitles on
-Chromecast. Caster does one thing well:
+Many "free" casting apps stop after 5 or 20 minutes, want a subscription, or make
+you set up a media server. VLC is free, but in my experience its casting often
+stutters and drops subtitles on older Chromecasts. Caster does one thing well:
 
 1. Open Caster. It already shows the newest videos in your **Downloads** folder
    (and any other folders you add), newest first.
@@ -35,13 +35,14 @@ That's it.
 
 ## What it handles for you
 
-- **Any file, starts in seconds.** MKV, MP4, AVI, MOV, WebM… If your TV can't play the
-  video (HEVC/x265, Dolby Digital Plus, DTS…), Caster converts it *while it plays*
-  using your Mac's hardware encoder, so it starts in seconds, then keeps the
-  result so the next play is instant.
+- **Any file.** MKV, MP4, AVI, MOV, WebM… If your TV can't play the video
+  (HEVC/x265, Dolby Digital Plus, DTS…), Caster converts it with your Mac's
+  hardware encoder. On a Chromecast with most Macs it plays *while it converts*,
+  so it starts in seconds; smart TVs (DLNA) and slower Macs wait for the
+  conversion first. Either way the result is kept, so the next play is instant.
 - **Subtitles, automatically.** Picks your language (or English), even from files
   with dozens of unlabeled tracks.
-- **Smart library.** Newest first, searches inside subfolders, tidies names like
+- **Smart library.** Newest first, with a picture from each video, searches inside subfolders, tidies names like
   `Show.Name.S01E01.720p.HEVC.x265-GROUP` into "Show Name · S01E01".
 - **Full quality.** It sends the real video to the TV, not a blurry screen recording.
 - **Remembers where you stopped.** Reopen a video and it picks up where you left
@@ -55,7 +56,7 @@ That's it.
 Works with:
 - **Chromecast** (all generations), **Google TV**, and TVs with Chromecast built in
 - **Smart TVs with DLNA**: most Samsung, LG, Sony, Panasonic and Philips TVs, and many others
-- **Fire TV** with the free [AirScreen](https://www.amazon.com/s?k=AirScreen) app open (it makes the Fire TV act as a Chromecast/DLNA receiver)
+- **Fire TV** with the free [AirScreen](https://www.amazon.com/s?k=AirScreen) app open (it makes the Fire TV act as a Chromecast/DLNA receiver). This is the least tested path, so reports are very welcome.
 
 ## Download
 
@@ -83,7 +84,8 @@ See [DISTRIBUTING.md](DISTRIBUTING.md) for signing, notarization and releases.
 ## How it works
 
 `caster/engine.py` finds Chromecasts with mDNS (via
-[pychromecast](https://github.com/home-assistant-libs/pychromecast)), checks the file
+[pychromecast](https://github.com/home-assistant-libs/pychromecast)) and smart TVs
+with DLNA/UPnP (`caster/devices.py`), checks the file
 with ffprobe, converts only what the TV can't play, serves the result from a small
 local HTTP server with seeking support, and tells the TV to play it.
 `caster/library.py` scans your folders. The window is `ui/index.html` running in a
