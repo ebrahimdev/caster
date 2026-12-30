@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caster – play any video from your Mac on your TV</title>
+<meta name="description" content="Free, open-source Mac app that plays your downloaded videos on a Chromecast or smart TV. No time limits, no account. Converts formats your TV can't play.">
+<meta property="og:title" content="Caster – play any video from your Mac on your TV">
+<meta property="og:description" content="Free and open source. No time limits, no account. Works with Chromecast and DLNA smart TVs.">
+<meta property="og:image" content="https://ebrahimdev.github.io/caster/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root { --bg: #111317; --panel: #191C21; --line: #262A31; --text: #ECEDEF; --muted: #A3A6AE;
+    --faint: #7C808A; --accent: #4A8BFF; --accent-2: #8AB4FF; --green: #7FD99A; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55;
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif; }
+  a { color: var(--accent-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); }
+  .brand img { width: 30px; height: 30px; }
+  .top nav { display: flex; gap: 22px; font-size: 15px; }
+  .top nav a { color: var(--muted); }
+
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; padding: 40px 0 72px; }
+  h1 { font-size: 52px; line-height: 1.05; letter-spacing: -0.025em; margin: 0 0 18px; }
+  .lede { font-size: 20px; color: var(--muted); margin: 0 0 28px; max-width: 30em; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; padding: 0; list-style: none; }
+  .pills li { font-size: 14px; padding: 5px 12px; border-radius: 999px; background: #1D2735; color: #BFD3F5; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; flex-direction: column; justify-content: center; padding: 12px 20px;
+    border-radius: 12px; font-weight: 600; font-size: 16px; line-height: 1.25; }
+  .btn small { font-weight: 400; font-size: 13px; opacity: .8; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+  .which { font-size: 14px; color: var(--faint); margin: 14px 0 0; }
+  .shot { justify-self: center; width: 100%; max-width: 460px; border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
+
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 32px; letter-spacing: -0.015em; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 34px; font-size: 18px; max-width: 40em; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .steps .card h3::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center;
+    width: 26px; height: 26px; margin-right: 10px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .devices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .devices .card p b { color: var(--text); font-weight: 600; }
+
+  .first { background: #15202F; border: 1px solid #253750; border-radius: 16px; padding: 26px 28px; }
+  .first ol { margin: 10px 0 0; padding-left: 22px; color: #C9D4E6; }
+  .first li { margin: 8px 0; }
+  .first h3 { margin: 0; font-size: 19px; }
+
+  .faq details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 0 0 10px; }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq p { color: var(--muted); margin: 10px 0 0; }
+
+  .final { text-align: center; }
+  .final .cta { justify-content: center; margin-top: 24px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 16px; }
+    h1 { font-size: 40px; }
+    .steps, .features, .devices { grid-template-columns: 1fr; }
+    .top nav a.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.png" alt="">Caster</a>
+    <nav>
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#first-launch">Install</a>
+      <a href="https://github.com/ebrahimdev/caster">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Play any video from your Mac on your TV.</h1>
+        <p class="lede">Caster lists the newest videos in your Downloads. Click one and it plays on your Chromecast or smart TV. No time limits, no account, no media server to set up.</p>
+        <ul class="pills">
+          <li>Free and open source</li>
+          <li>No time limits</li>
+          <li>MKV, x265, Dolby audio</li>
+          <li>Subtitles that work</li>
+        </ul>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.dmg">Download for Mac<small>Apple Silicon (M1 and newer)</small></a>
+          <a class="btn secondary" href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.dmg">Download for Mac<small>Intel</small></a>
+        </div>
+        <p class="which">Not sure which? Apple menu → About This Mac. "Chip: Apple M…" means Apple Silicon.</p>
+      </div>
+      <img class="shot" src="screenshot.png" width="620" height="820" alt="Caster window showing a list of recent videos with pictures, watch progress, and Living Room TV ready to cast">
+    </div>
+
+    <section id="how">
+      <h2>Three steps. That's it.</h2>
+      <p class="sub">Caster does the hard part for you: it figures out what your TV can play and converts the rest.</p>
+      <div class="steps">
+        <div class="card"><h3>Open Caster</h3><p>Your newest videos are already there, from Downloads and any folders you add, with a picture of each.</p></div>
+        <div class="card"><h3>Click a video</h3><p>It finds your TV on your home network and starts playing, usually within seconds.</p></div>
+        <div class="card"><h3>Watch</h3><p>Pause, skip and seek from your Mac. Stop any time and Caster remembers where you left off.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>What it handles for you</h2>
+      <p class="sub">The things that usually go wrong when you cast from a Mac.</p>
+      <div class="features">
+        <div class="card"><h3>Any file</h3><p>If your TV can't play a video (HEVC/x265, 10-bit, Dolby Digital Plus, DTS), Caster converts it with your Mac's hardware encoder and keeps the result, so the next play is instant.</p></div>
+        <div class="card"><h3>Starts while it converts</h3><p>On a Chromecast it begins playing after a few seconds and converts the rest as you watch. Jump ahead and it converts from there.</p></div>
+        <div class="card"><h3>Subtitles, automatically</h3><p>Picks your language, or English, even from files with dozens of unlabeled subtitle tracks.</p></div>
+        <div class="card"><h3>Remembers your place</h3><p>Reopen a video and it picks up where you left off. Your list shows what's in progress and what you've watched.</p></div>
+        <div class="card"><h3>Browse while you watch</h3><p>Go back to your videos while one plays and switch with a click. Playback keeps going.</p></div>
+        <div class="card"><h3>No catch</h3><p>Free with no time limits, no account and no tracking. It updates itself, and the code is on GitHub under the MIT license.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Works with your TV</h2>
+      <p class="sub">Your Mac and TV just need to be on the same Wi-Fi.</p>
+      <div class="devices">
+        <div class="card"><h3>Chromecast</h3><p><b>Every generation</b>, Google TV, and TVs with Chromecast built in, like many Sony and Philips sets.</p></div>
+        <div class="card"><h3>Smart TVs</h3><p><b>DLNA</b> TVs: most Samsung, LG, Sony, Panasonic and Philips models. Converted videos play once the conversion finishes.</p></div>
+        <div class="card"><h3>Fire TV</h3><p>With the free <b>AirScreen</b> app open on the Fire TV. This is the least tested, so reports are very welcome.</p></div>
+      </div>
+    </section>
+
+    <section id="first-launch">
+      <div class="first">
+        <h3>Opening Caster the first time (30 seconds, only once)</h3>
+        <ol>
+          <li>Open the downloaded file and drag <b>Caster</b> onto <b>Applications</b>, then open it from Applications.</li>
+          <li>macOS says "Apple could not verify Caster". That's because Caster is free and not registered with Apple yet. Click <b>Done</b>.</li>
+          <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b> next to "Caster was blocked".</li>
+          <li>When Caster asks, <b>Allow</b> it to find devices on your network and accept incoming connections. That's how your TV gets the video.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="faq">
+      <h2>Questions</h2>
+      <details><summary>Is it really free?</summary><p>Yes. No trial, no time limit, no paid version. It's an open-source project; the full source code is on GitHub.</p></details>
+      <details><summary>Does it mirror my screen?</summary><p>No. It sends the actual video file to the TV, so you get full quality instead of a blurry screen recording, and you can keep using your Mac.</p></details>
+      <details><summary>Can it play movies I bought on Apple TV or iTunes?</summary><p>No. Those are copy-protected. Caster plays video files you have on your Mac, like downloads and home videos.</p></details>
+      <details><summary>Why doesn't my TV show up?</summary><p>Make sure the Mac and TV are on the same Wi-Fi and that you allowed Caster to find devices on your local network (System Settings → Privacy &amp; Security → Local Network).</p></details>
+      <details><summary>Which Macs does it run on?</summary><p>Apple Silicon and Intel Macs. Download the matching version above.</p></details>
+    </section>
+
+    <section class="final">
+      <h2>Movie night, sorted.</h2>
+      <p class="sub" style="margin: 0 auto">If Caster works for you, a star on GitHub helps other people find it.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-arm64.dmg">Download for Apple Silicon</a>
+        <a class="btn secondary" href="https://github.com/ebrahimdev/caster/releases/latest/download/Caster-intel.dmg">Download for Intel</a>
+        <a class="btn secondary" href="https://github.com/ebrahimdev/caster">★ Star on GitHub</a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Caster is free and open source (MIT). It bundles FFmpeg under the LGPL.</span>
+    <span><a href="https://github.com/ebrahimdev/caster">GitHub</a> · <a href="https://github.com/ebrahimdev/caster/issues">Report a problem</a> · <a href="https://github.com/ebrahimdev/caster/releases">All versions</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
