@@ -24,8 +24,8 @@
 ---
 
 Many "free" casting apps stop after 5 or 20 minutes, want a subscription, or make
-you set up a media server. VLC is free, but in my experience its casting often
-stutters and drops subtitles on older Chromecasts. Caster does one thing well:
+you set up a media server. VLC is free, but for me the subtitles never showed up on
+the TV when casting, only on the laptop. Caster does one thing well:
 
 1. Open Caster. It already shows the newest videos in your **Downloads** folder
    (and any other folders you add), newest first.
@@ -33,12 +33,30 @@ stutters and drops subtitles on older Chromecasts. Caster does one thing well:
 
 That's it.
 
+## How it compares
+
+On a 2019 Intel MacBook Pro casting to an older Chromecast, a 1-hour 10-bit HEVC (x265)
+episode that the Chromecast can't play directly:
+
+| | Time until the picture is on the TV |
+|---|---|
+| Convert the whole file first | about **12 minutes** (the Mac converts at about 5× real time) |
+| **Caster** (plays while it converts) | about **11 seconds** (median of 3 runs: 10.5, 11.3, 16.4 s) |
+
+Free casting limits of other Mac apps, from their own pages:
+
+| | Free version |
+|---|---|
+| **Caster** | no limit, free and open source |
+| [Elmedia Player](https://www.elmedia-video-player.com/free-vs-pro.html) | casting stops after 5 minutes; unlimited needs PRO |
+| [Couchward](https://apps.apple.com/app/id6793646762) | 10 minutes a day, then a one-time unlock |
+
 ## What it handles for you
 
 - **Any file.** MKV, MP4, AVI, MOV, WebM… If your TV can't play the video
   (HEVC/x265, Dolby Digital Plus, DTS…), Caster converts it with your Mac's
   hardware encoder. On a Chromecast with most Macs it plays *while it converts*,
-  so it starts in seconds; smart TVs (DLNA) and slower Macs wait for the
+  so it starts in about 10 seconds; smart TVs (DLNA) and slower Macs wait for the
   conversion first. Either way the result is kept, so the next play is instant.
 - **Subtitles, automatically.** Picks your language (or English), even from files
   with dozens of unlabeled tracks.
