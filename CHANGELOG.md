@@ -3,6 +3,13 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
+## Unreleased
+
+### Changed
+- **Real pictures in your list.** Each video now shows a frame from the video itself
+  instead of a colored square, so you can tell episodes and phone clips apart at a
+  glance. They fill in by themselves in the background the first time.
+
 ## 0.2.2
 
 ### Added

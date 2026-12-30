@@ -93,6 +93,12 @@
   .vid:hover, .vid:focus-visible { background: #22252B; }
   .thumb { width: 64px; height: 44px; flex: none; border-radius: 8px; position: relative; display: flex;
     align-items: center; justify-content: center; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+  .thumb .shade { position: absolute; inset: 0; border-radius: 8px; background: rgba(0,0,0,.45); opacity: 0; }
+  .thumb .pi { position: relative; display: flex; opacity: 0; }
+  .thumb.noimg .pi, .vid:hover .thumb .pi, .vid:focus-visible .thumb .pi, .vid.now .thumb .pi { opacity: 1; }
+  .vid:hover .thumb:not(.noimg) .shade, .vid:focus-visible .thumb:not(.noimg) .shade, .vid.now .thumb:not(.noimg) .shade { opacity: 1; }
+  .mini-thumb { background-size: cover; background-position: center; }
   .thumb b { position: absolute; right: 4px; bottom: 5px; font-size: 10px; font-weight: 600; padding: 0 4px;
     border-radius: 4px; background: rgba(0,0,0,.55); color: #fff; font-variant-numeric: tabular-nums; }
   .vt { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -468,6 +474,21 @@ function when(t) {
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 let lastList = '';
+const pics = {};                 // thumb key -> picture data, fetched once each
+let picsLoading = false;
+async function loadPics(res) {
+  const want = [...new Set(res.items.map((v) => v.thumb).filter((k) => k && !(k in pics)))].slice(0, 30);
+  if (!want.length || picsLoading) return;
+  picsLoading = true;
+  try {
+    const got = await api.thumbs(want);
+    for (const k of want) pics[k] = got[k] || '';
+    lastList = ''; renderVideos(lastRes);
+    renderMini(state);
+  } catch (e) {}
+  picsLoading = false;
+  loadPics(lastRes);             // the next batch, if any
+}
 let shortOpen = false, lastRes = null;   // short videos start folded away
 function renderVideos(res) {
   lastRes = res;
@@ -482,6 +503,7 @@ function renderVideos(res) {
       const w = v.watch || {};
       const started = !w.watched && w.fraction > 0.01;
       const isNow = active() && v.path === state.src;
+      const pic = v.thumb && pics[v.thumb];
       const nowWord = state.screen === 'playing' ? (state.player === 'PAUSED' ? 'Paused' : 'Now playing') : 'Getting ready…';
       const status = isNow ? `<span style="color:#8AB4FF;font-weight:600">${nowWord}</span>`
         : w.watched ? '<span style="color:#7FD99A;font-weight:600">Watched</span>'
@@ -491,8 +513,9 @@ function renderVideos(res) {
         : '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" fill-opacity=".85"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
       return `
       <button class="vid${isNow ? ' now' : ''}" type="button" role="listitem" data-i="${i}">
-        <span class="thumb" style="background:${tint(v.title)}" aria-hidden="true">
-          ${icon}
+        <span class="thumb${pic ? '' : ' noimg'}" style="background:${tint(v.title)}" aria-hidden="true">
+          ${pic ? `<img alt="" src="${pic}"><span class="shade"></span>` : ''}
+          <span class="pi">${icon}</span>
           <b>${fmt(v.duration)}</b>
           ${started && !isNow ? `<span class="wbar"><i style="width:${(w.fraction * 100).toFixed(1)}%"></i></span>` : ''}
           ${w.watched && !isNow ? '<span class="wdone"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0B1A10" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : ''}
@@ -532,6 +555,7 @@ function renderVideos(res) {
       b.setAttribute('aria-label', `Play ${v.title} ${v.extras.join(' ')}, ${fmt(v.duration)}${st}`);
       b.onclick = () => pick(v);
     });
+    loadPics(res);
     const bar = $('shortbar');
     if (bar) bar.onclick = () => { shortOpen = !shortOpen; lastList = ''; renderVideos(lastRes); };
   }
@@ -599,7 +623,9 @@ function renderMini(s) {
   const prep = s.screen !== 'playing';
   const paused = s.player === 'PAUSED';
   const match = items.find((v) => v.path === s.src);
+  const mpic = match && match.thumb && pics[match.thumb];
   $('mini-thumb').style.background = tint(match ? match.title : (s.title || ''));
+  $('mini-thumb').style.backgroundImage = mpic ? `linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url("${mpic}")` : '';
   $('mini-title').textContent = s.title || '';
   const tv = s.device || 'your TV';
   let sub;

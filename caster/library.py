@@ -180,7 +180,7 @@ class Library:
                     continue
                 title, extras = pretty_title(p)
                 items.append({"path": p, "title": title, "extras": extras, "duration": d,
-                              "added": added, "size": st.st_size,
+                              "added": added, "size": st.st_size, "mtime": st.st_mtime,
                               "folder": os.path.basename(os.path.dirname(p))})
                 if len(items) % 20 == 0:  # show results as they come in
                     with self._lock:

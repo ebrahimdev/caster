@@ -5,8 +5,9 @@ import sys
 import webview
 from webview.dom import DOMEventHandler
 
-from caster.engine import FFPROBE, Engine
+from caster.engine import FFMPEG, FFPROBE, Engine
 from caster.library import Library
+from caster.thumbs import Thumbs
 from caster.updater import Updater
 
 VIDEO_TYPES = ("Videos (*.mkv;*.mp4;*.m4v;*.avi;*.mov;*.webm;*.ts;*.wmv;*.flv;*.mpg;*.mpeg)",
@@ -21,10 +22,11 @@ def ui_path():
 class Api:
     """Methods the page can call as window.pywebview.api.<name>()."""
 
-    def __init__(self, engine, library, updater):
+    def __init__(self, engine, library, updater, thumbs=None):
         self._engine = engine   # leading underscore: not exposed to the page
         self._library = library
         self._updater = updater
+        self._thumbs = thumbs
         self._window = None
 
     # ---- updates
@@ -51,7 +53,12 @@ class Api:
         res = self._library.videos(query or "")
         for item in res["items"]:
             item["watch"] = self._engine.watch_info(item["path"])
+        if self._thumbs:
+            self._thumbs.annotate(res["items"])
         return res
+
+    def thumbs(self, keys):
+        return self._thumbs.images(list(keys or [])) if self._thumbs else {}
 
     def refresh(self):
         self._library.rescan()
@@ -113,7 +120,7 @@ def main():
     library = Library(FFPROBE)
     library.rescan()
     updater = Updater()
-    api = Api(engine, library, updater)
+    api = Api(engine, library, updater, Thumbs(FFMPEG))
     window = webview.create_window(
         "Caster", ui_path(), js_api=api, width=460, height=660,
         resizable=False, background_color="#17181B")
