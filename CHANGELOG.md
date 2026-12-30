@@ -3,6 +3,14 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
+## Unreleased
+
+### Changed
+- **A tidier bottom line.** The bottom of Your videos is one line again: "Drop a video
+  here, or choose a file…" on the left and your Caster version on the right. Click the
+  version to check for updates; it shows "Up to date" for a moment, or "Update to …"
+  when there's a new one (never while something is playing).
+
 ## 0.2.4
 
 ### Fixed

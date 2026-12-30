@@ -160,11 +160,11 @@
   .dlg-b { font-size: 14px; line-height: 1.5; color: #B4B7BE; }
   .dlg-a { display: flex; gap: 10px; margin-top: 8px; }
   .dlg-a button { flex: 1; height: 42px; padding: 0; }
-  .about { display: flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 11px; color: var(--faint); }
-  .about b { color: var(--muted); font-weight: 600; }
-  .about #ver-status { flex: 1; }
-  .about .link { font-size: 11px; color: var(--muted); font-weight: 500; }
-  .about .link:hover { color: var(--text); }
+  .ver { border: none; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--faint);
+    display: flex; align-items: center; gap: 5px; flex: none; font-variant-numeric: tabular-nums; }
+  .ver:hover { color: #C9CCD2; }
+  .ver.new { color: #8AB4FF; font-weight: 600; }
+  .ver.new:hover { color: #B5CEFF; }
   .update { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px;
     background: #1F2A3F; border: 1px solid #2C3A55; font-size: 13px; color: #C9CCD2; }
   .update b { color: var(--text); }
@@ -232,14 +232,9 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C9099" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     <select id="device" aria-label="Cast to"></select>
   </div>
-  <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--faint)">
-    <span id="foot-text">Or drop any video on this window</span>
-    <button id="choose" class="link" type="button">Choose a file…</button>
-  </div>
-  <div class="about">
-    <span>Caster <b id="ver"></b></span>
-    <span id="ver-status" role="status"></span>
-    <button id="ver-check" class="link" type="button">Check for updates</button>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--faint)">
+    <span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span id="foot-text">Drop a video here, or</span> <button id="choose" class="link" type="button">choose a file…</button></span>
+    <button id="ver" class="ver" type="button" title="Check for updates"></button>
   </div>
 </main>
 
@@ -618,7 +613,8 @@ function renderMini(s) {
   const on = active();
   $('mini').hidden = !on;
   $('castbar').hidden = on;
-  $('foot-text').textContent = on ? 'Pick another video any time. Playback keeps going.' : 'Or drop any video on this window';
+  $('foot-text').textContent = on ? 'Pick another video any time. Playback keeps going.' : 'Drop a video here, or';
+  $('choose').hidden = on;
   if (!on) return;
   const prep = s.screen !== 'playing';
   const paused = s.player === 'PAUSED';
@@ -660,14 +656,7 @@ async function tickUpdate() {
     const u = await api.update_info();
     const box = $('update'), btn = $('update-go'), txt = $('update-text');
     // never interrupt a movie: only offer it when nothing is playing or getting ready
-    $('ver').textContent = u.current;
-    const vs = $('ver-status'), vc = $('ver-check');
-    if (u.checking) { vs.textContent = 'Checking…'; vc.hidden = true; }
-    else if (u.available) { vs.innerHTML = `<b>${esc(u.version)}</b> is available`; vc.hidden = false; vc.textContent = 'Update'; }
-    else if (u.check === 'ok') { vs.textContent = '· Up to date'; vc.hidden = false; vc.textContent = 'Check for updates'; }
-    else if (u.check === 'offline') { vs.textContent = '· Couldn’t check (offline?)'; vc.hidden = false; vc.textContent = 'Try again'; }
-    else { vs.textContent = ''; vc.hidden = false; vc.textContent = 'Check for updates'; }
-    vc.dataset.install = u.available && u.can_install ? '1' : '';
+    renderVer(u);
     const show = u.available && u.can_install && (!active() || u.state !== 'idle');
     box.hidden = !show;
     if (show) {
@@ -681,10 +670,35 @@ async function tickUpdate() {
   setTimeout(tickUpdate, 1000);
 }
 $('update-go').onclick = () => api && api.install_update();
-$('ver-check').onclick = () => {
+// the version, bottom right: click to check; "Up to date" shows only right after you ask
+let verAsked = 0, verDone = 0;
+const CHECK_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7FD99A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let lastVer = null;
+function renderVer(u) {
+  const el = $('ver');
+  const now = Date.now();
+  if (verAsked && now - verAsked > 400 && !u.checking && !verDone) verDone = now;   // the check you asked for just finished
+  const fresh = verDone && now - verDone < 3000;
+  let html, cls = '', tip = 'Check for updates';
+  // never offer to restart in the middle of a movie
+  if (u.available && u.can_install && !active()) { html = `Update to ${esc(u.version)}`; cls = 'new'; tip = `Caster ${esc(u.version)} is available`; }
+  else if (u.available && u.can_install) { html = `Caster ${esc(u.current)}`; tip = `Caster ${esc(u.version)} is ready to install when you're done watching`; }
+  else if (u.checking && verAsked) html = 'Checking…';
+  else if (fresh && u.check === 'ok') html = CHECK_ICON + 'Up to date';
+  else if (fresh && u.check === 'offline') html = 'Couldn’t check';
+  else { html = `Caster ${esc(u.current)}`; if (verDone && !fresh) verAsked = verDone = 0; }
+  if (html !== lastVer) { el.innerHTML = html; lastVer = html; }
+  el.className = 'ver' + (cls ? ' ' + cls : '');
+  el.title = tip;
+  el.dataset.install = cls ? '1' : '';
+}
+$('ver').onclick = () => {
   if (!api) return;
-  if ($('ver-check').dataset.install) { api.install_update(); go('home'); }
-  else api.check_update();
+  if ($('ver').dataset.install) { api.install_update(); return; }
+  if (verAsked) return;
+  verAsked = Date.now(); verDone = 0;
+  $('ver').innerHTML = lastVer = 'Checking…';
+  api.check_update();
 };
 
 async function tickDevices() {
