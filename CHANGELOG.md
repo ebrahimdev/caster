@@ -3,6 +3,13 @@
 Each version's section here becomes its release notes on GitHub
 (see `scripts/release_notes.sh`). Write for people who use Caster, not for developers.
 
+## Unreleased
+
+### Added
+- **A small thank-you note.** After you've finished watching a video, Your videos shows
+  one quiet line asking for a star on GitHub, which helps other people find Caster.
+  Click Star or ✕ and it never shows again. It never appears while something plays.
+
 ## 0.2.5
 
 ### Changed

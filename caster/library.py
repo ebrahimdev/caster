@@ -78,6 +78,7 @@ class Library:
         default = [os.path.expanduser("~/Downloads")]
         self._folders = [f for f in settings.get("folders", default)]
         self._hide_short = False  # every video in the folders is listed, whatever its length
+        self._star = settings.get("star")   # None, "opened" or "dismissed": the GitHub star note
         self._durations = _load(DURATIONS, {})
         self._items = []
         self._scanning = False
@@ -116,8 +117,16 @@ class Library:
             self._save_settings()
         self.rescan()
 
+    def star_state(self):
+        return self._star
+
+    def set_star_state(self, state):
+        with self._lock:
+            self._star = state
+            self._save_settings()
+
     def _save_settings(self):
-        _save(SETTINGS, {"folders": self._folders, "hide_short": self._hide_short})
+        _save(SETTINGS, {"folders": self._folders, "hide_short": self._hide_short, "star": self._star})
 
     # ---- scanning
 

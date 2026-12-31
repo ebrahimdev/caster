@@ -719,6 +719,9 @@ class Engine:
     def cancel(self):
         self.stop()
 
+    def watched_count(self):
+        return self._progress.watched_count()
+
     def shutdown(self):
         self._save_position()
         self.cancel()

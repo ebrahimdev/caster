@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 
 import webview
 from webview.dom import DOMEventHandler
@@ -13,6 +14,8 @@ from caster.engine import FFMPEG, FFPROBE, Engine
 from caster.library import Library
 from caster.thumbs import Thumbs
 from caster.updater import Updater
+
+REPO_URL = "https://github.com/ebrahimdev/caster"
 
 VIDEO_TYPES = ("Videos (*.mkv;*.mp4;*.m4v;*.avi;*.mov;*.webm;*.ts;*.wmv;*.flv;*.mpg;*.mpeg)",
                "All files (*.*)")
@@ -51,6 +54,19 @@ class Api:
         done.start()
         done.join(3)                         # never wait on a TV or the network for long
         os._exit(0)
+
+    # ---- the "star on GitHub" note, shown once someone has finished a video
+
+    def star_info(self):
+        show = self._library.star_state() is None and self._engine.watched_count() >= 1
+        return {"show": show}
+
+    def star(self, action):
+        if action == "open":
+            webbrowser.open(REPO_URL)
+            self._library.set_star_state("opened")
+        elif action == "dismiss":
+            self._library.set_star_state("dismissed")
 
     def check_update(self):
         self._updater.check_now()

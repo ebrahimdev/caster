@@ -55,6 +55,10 @@ class Progress:
     def mark_watched(self, path, dur):
         self.update(path, dur, dur, force=True)
 
+    def watched_count(self):
+        with self._lock:
+            return sum(1 for e in self._data.values() if e.get("watched"))
+
     def summary(self, path):
         """For the list: fraction watched and whether it's finished."""
         e = self.get(path)
