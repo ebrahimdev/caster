@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to cast an MKV file from a Mac to a Chromecast</title><meta name="description" content="Why MKV files fail on Chromecast, and four ways to play them from a Mac: Chrome, VLC, converting the file, or an app that converts while it plays."><link rel="canonical" href="https://ebrahimdev.github.io/caster/guides/cast-mkv-from-mac-to-chromecast.html">
+<meta property="og:title" content="How to cast an MKV file from a Mac to a Chromecast"><meta property="og:description" content="Why MKV files fail on Chromecast, and four ways to play them from a Mac: Chrome, VLC, converting the file, or an app that converts while it plays."><meta property="og:image" content="https://ebrahimdev.github.io/caster/og.png"><meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/png" href="../icon.png"><style>
+:root{--bg:#111317;--panel:#191C21;--line:#262A31;--text:#ECEDEF;--muted:#A3A6AE;--faint:#7C808A;--accent:#4A8BFF;--accent-2:#8AB4FF}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif}
+a{color:var(--accent-2)}.wrap{max-width:760px;margin:0 auto;padding:0 22px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--text);text-decoration:none}.brand img{width:28px;height:28px}
+.top nav{display:flex;gap:18px;font-size:15px}.top nav a{color:var(--muted);text-decoration:none}
+h1{font-size:38px;line-height:1.15;letter-spacing:-.02em;margin:28px 0 12px}h2{font-size:24px;margin:38px 0 10px}h3{font-size:19px;margin:24px 0 6px}
+.lede{font-size:19px;color:var(--muted)}.meta{color:var(--faint);font-size:14px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.tip{background:#15202F;border:1px solid #253750;border-radius:12px;padding:16px 18px;margin:20px 0}
+.cta{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:30px 0}
+.cta b{color:var(--text)}.btn{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+code{background:#1D2027;padding:1px 6px;border-radius:5px;font-size:.9em}
+footer{border-top:1px solid var(--line);margin-top:50px;padding:24px 0 40px;color:var(--faint);font-size:14px}
+ul.guides{list-style:none;padding:0}ul.guides li{margin:0 0 14px}ul.guides a{font-size:19px;font-weight:600;text-decoration:none}
+</style></head>
+<body><div class="wrap">
+<header class="top"><a class="brand" href="../"><img src="../icon.png" alt="">Caster</a><nav><a href="./">Guides</a><a href="https://github.com/ebrahimdev/caster">GitHub</a></nav></header>
+<main><article>
+<h1>How to cast an MKV file from a Mac to a Chromecast</h1><p class="meta">Updated 2026-12-31 · by the developer of Caster</p>
+
+<p class="lede">You double-click a downloaded <code>.mkv</code>, it plays fine on your Mac, but the Chromecast shows an error, a black screen, or plays sound with no picture. Here's why, and what actually works.</p>
+<h2>Why MKV files don't just work</h2>
+<p>A video file is a <b>container</b> (MKV, MP4) holding a <b>video codec</b> (H.264, HEVC/x265), an <b>audio codec</b> (AAC, Dolby Digital) and maybe subtitles. A Chromecast only plays certain combinations. According to <a href="https://developers.google.com/cast/docs/media">Google's own list</a>:</p>
+<ul>
+<li><b>MKV isn't a supported container</b> at all. MP4, WebM and MPEG-TS are.</li>
+<li><b>HEVC/x265</b> only plays on the Chromecast Ultra, Chromecast with Google TV and Google TV Streamer. The 1st, 2nd and 3rd generation Chromecasts are H.264 only.</li>
+<li><b>Dolby Digital (AC-3) and Dolby Digital Plus</b> are passed through to your TV or sound system rather than decoded, so without a receiver that understands them you get silence.</li>
+</ul>
+<p>So an MKV usually has to be at least <i>repackaged</i> as MP4, and often <i>converted</i> too.</p>
+<h2>Option 1: Chrome</h2>
+<p>Drag the file into a Chrome window, then use the menu: <b>Cast, save and share → Cast</b>. This works when the file's codecs are ones Chrome and the Chromecast both understand (typically H.264 with AAC audio). It often fails for x265 files or Dolby audio, and Chrome won't show subtitle files that aren't built into the video.</p>
+<h2>Option 2: VLC</h2>
+<p>In VLC, choose <b>Playback → Renderer</b> and pick your Chromecast, then play the file. VLC can convert on the fly. Results vary by file and Chromecast model: some people get smooth playback, others get stuttering or missing subtitles, so try a few minutes before settling in for a movie.</p>
+<h2>Option 3: convert it first</h2>
+<p>Convert the file to an MP4 with H.264 video and AAC audio using <a href="https://handbrake.fr/">HandBrake</a> (free). It plays on every Chromecast. The downside is time: a one-hour episode can take 10 minutes or more, and you need disk space for the copy.</p>
+<h2>Option 4: an app that converts while it plays</h2>
+<p>Some Mac apps check the file, copy what the Chromecast can already play, and convert only the rest while you watch, so you don't wait for a full conversion. Many of them limit free use to a few minutes per session or per day.</p>
+<div class="cta"><b>The easy way, if you'd rather not do any of this by hand:</b> I made <a href="../">Caster</a>, a free, open-source Mac app that does these steps for you. You click a video, it checks what your TV can play, converts only what it can't, and on a Chromecast it shows the subtitles on the TV itself. No time limit and no account.<br><a class="btn" href="../">Get Caster for Mac</a></div>
+<h2>Quick checklist if it still doesn't play</h2>
+<ul><li>Mac and Chromecast on the same Wi-Fi network (not a guest network).</li>
+<li>On recent macOS, allow the app to find devices on your local network (System Settings → Privacy &amp; Security → Local Network).</li>
+<li>Check the codec: in VLC, <b>Window → Media Information → Codec Details</b>. "HEVC" plus an older Chromecast means it must be converted.</li></ul>
+
+</article></main>
+<footer>Written by the developer of <a href="../">Caster</a>, a free, open-source Mac app for playing videos on your TV. Codec details are from <a href="https://developers.google.com/cast/docs/media">Google's Cast supported media page</a>. <a href="./">More guides</a></footer>
+</div></body></html>

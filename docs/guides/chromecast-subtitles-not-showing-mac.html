@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subtitles show on the Mac but not on the TV when casting: how to fix it</title><meta name="description" content="Why subtitles disappear when you cast a video from a Mac to a Chromecast, and how to get them on the TV."><link rel="canonical" href="https://ebrahimdev.github.io/caster/guides/chromecast-subtitles-not-showing-mac.html">
+<meta property="og:title" content="Subtitles show on the Mac but not on the TV when casting: how to fix it"><meta property="og:description" content="Why subtitles disappear when you cast a video from a Mac to a Chromecast, and how to get them on the TV."><meta property="og:image" content="https://ebrahimdev.github.io/caster/og.png"><meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image"><link rel="icon" type="image/png" href="../icon.png"><style>
+:root{--bg:#111317;--panel:#191C21;--line:#262A31;--text:#ECEDEF;--muted:#A3A6AE;--faint:#7C808A;--accent:#4A8BFF;--accent-2:#8AB4FF}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif}
+a{color:var(--accent-2)}.wrap{max-width:760px;margin:0 auto;padding:0 22px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--text);text-decoration:none}.brand img{width:28px;height:28px}
+.top nav{display:flex;gap:18px;font-size:15px}.top nav a{color:var(--muted);text-decoration:none}
+h1{font-size:38px;line-height:1.15;letter-spacing:-.02em;margin:28px 0 12px}h2{font-size:24px;margin:38px 0 10px}h3{font-size:19px;margin:24px 0 6px}
+.lede{font-size:19px;color:var(--muted)}.meta{color:var(--faint);font-size:14px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.tip{background:#15202F;border:1px solid #253750;border-radius:12px;padding:16px 18px;margin:20px 0}
+.cta{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:30px 0}
+.cta b{color:var(--text)}.btn{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+code{background:#1D2027;padding:1px 6px;border-radius:5px;font-size:.9em}
+footer{border-top:1px solid var(--line);margin-top:50px;padding:24px 0 40px;color:var(--faint);font-size:14px}
+ul.guides{list-style:none;padding:0}ul.guides li{margin:0 0 14px}ul.guides a{font-size:19px;font-weight:600;text-decoration:none}
+</style></head>
+<body><div class="wrap">
+<header class="top"><a class="brand" href="../"><img src="../icon.png" alt="">Caster</a><nav><a href="./">Guides</a><a href="https://github.com/ebrahimdev/caster">GitHub</a></nav></header>
+<main><article>
+<h1>Subtitles show on the Mac but not on the TV when casting: how to fix it</h1><p class="meta">Updated 2026-12-31 · by the developer of Caster</p>
+
+<p class="lede">The subtitles are right there when the video plays on your laptop, but once you cast it to the TV they're gone. This is one of the most common casting problems, and it's not your fault.</p>
+<h2>Why it happens</h2>
+<p>When a video plays on your Mac, the player draws the subtitles itself. When you cast, the <b>Chromecast</b> plays the video, so it has to receive the subtitles separately, in a format it supports. <a href="https://developers.google.com/cast/docs/media">Google lists</a> WebVTT, TTML and CEA-608/708. Typical downloaded subtitles are different:</p>
+<ul>
+<li><b>SRT or ASS/SSA files</b> next to the video need converting to WebVTT.</li>
+<li><b>Subtitles built into an MKV</b> have to be pulled out of the file and sent along.</li>
+<li><b>Picture-based subtitles</b> (PGS from Blu-rays, VobSub from DVDs) can't be sent as text at all. They have to be burned into the picture.</li>
+</ul>
+<p>Many casting tools only send the video, or only handle one of these cases, so the subtitles silently disappear.</p>
+<h2>Fixes, from simplest</h2>
+<h3>1. Use an app that converts subtitles for the TV</h3>
+<p>The most reliable fix is a casting app that extracts the subtitle track, converts it to WebVTT and sends it with the video.</p>
+<div class="cta"><b>The easy way, if you'd rather not do any of this by hand:</b> I made <a href="../">Caster</a>, a free, open-source Mac app that does these steps for you. You click a video, it checks what your TV can play, converts only what it can't, and on a Chromecast it shows the subtitles on the TV itself. No time limit and no account.<br><a class="btn" href="../">Get Caster for Mac</a></div>
+<h3>2. Burn the subtitles into the video</h3>
+<p>In <a href="https://handbrake.fr/">HandBrake</a>, open the <b>Subtitles</b> tab, add the track and tick <b>Burn In</b>. The subtitles become part of the picture, so they show on any TV. You can't turn them off afterwards, and the conversion takes a while.</p>
+<h3>3. Convert SRT to WebVTT yourself</h3>
+<p>If your tool accepts an external subtitle file, a WebVTT version of an SRT file is usually close to identical: add a first line <code>WEBVTT</code> and a blank line, and change the commas in the timestamps to dots (<code>00:01:02,500</code> becomes <code>00:01:02.500</code>).</p>
+<h2>Which subtitle track is English?</h2>
+<p>Downloaded files often have many subtitle tracks with no language label, so the player picks the wrong one. In VLC, <b>Subtitles → Subtitles Track</b> lets you try each. Caster reads unlabeled tracks and picks the English one (or your Mac's language) automatically.</p>
+
+</article></main>
+<footer>Written by the developer of <a href="../">Caster</a>, a free, open-source Mac app for playing videos on your TV. Codec details are from <a href="https://developers.google.com/cast/docs/media">Google's Cast supported media page</a>. <a href="./">More guides</a></footer>
+</div></body></html>
